@@ -2,7 +2,7 @@
 
 A minimal focus timer for Obsidian. Focus on your own, or against a friend.
 
-![BARO's dashboard in Obsidian](images/dashboard.png)
+![BARO's dashboard in Obsidian, in a tab and in the sidebar, next to a note](images/dashboard.png)
 
 > [!NOTE]
 > BARO is in beta. You need a **free account** (sign in with Google) and a connection to sign in. After that it also works offline. It is free during the beta; some features may cost money later.
@@ -19,6 +19,24 @@ A minimal focus timer for Obsidian. Focus on your own, or against a friend.
 - **Feedback:** write to the maker from BARO's **Settings** page.
 
 BARO opens in a tab, in the right sidebar, or both. It works on computers, phones and tablets. Choose in **Settings → BARO**.
+
+## Screenshots
+
+**Focus:** a running session, with to-dos and weekly goals
+
+![A running focus session](images/focus.png)
+
+**Battles:** against two friends at once, and past results
+
+![Battles with two friends](images/battles.png)
+
+**Ranking:** this week's points among everyone
+
+![The weekly ranking](images/ranking.png)
+
+**Friends:** who is focusing now, and a friend's profile
+
+![The list of friends and a profile](images/friends.png)
 
 ## Start
 
