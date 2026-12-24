@@ -1,0 +1,11 @@
+{
+  "name": "baro",
+  "version": "0.4.5",
+  "private": true,
+  "description": "A minimal focus timer. Focus on your own, or against a friend.",
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --check main.js"
+  }
+}

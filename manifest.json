@@ -1,0 +1,9 @@
+{
+  "id": "baro",
+  "name": "BARO",
+  "version": "0.4.5",
+  "minAppVersion": "1.11.4",
+  "description": "A minimal focus timer. Focus on your own, or against a friend. Needs a free account.",
+  "author": "Jun-ov",
+  "isDesktopOnly": false
+}

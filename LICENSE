@@ -1,0 +1,34 @@
+BARO License
+
+Copyright (c) 2026 Jun-ov. All rights reserved.
+
+BARO is not open source. The source code is published so that people can see
+what the plugin does and Obsidian can review it.
+
+You may:
+- install and use BARO as released by the copyright holder, for personal or work
+  purposes
+- read the source code
+
+Without written permission from the copyright holder, you may not:
+- publish, share, sell or sublicense BARO or a modified version of it
+- build it from the source code, or change it, also for your own use
+- use its source code in another product
+
+Obsidian may build BARO to review it.
+
+Rights that GitHub's Terms of Service give to other GitHub users, such as
+viewing and forking this repository on GitHub, are not affected.
+
+This license covers the plugin in this repository. The BARO server is a separate
+service and its source code is not published.
+
+BARO includes icons under their own license, which this license does not limit:
+Lucide, ISC License (licenses/lucide-ISC.txt).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

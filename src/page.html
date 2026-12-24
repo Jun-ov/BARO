@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BARO</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root {
+  color-scheme: light dark;
+  --bg: #fff; --ink: #1b1b1d; --quiet: #6a6a70;
+  --line: #e6e6e8; --soft: #f4f4f5; --other: #bcbcc2; --desk: #ececee }
+:root[data-theme=dark] {
+  --bg: #161617; --ink: #f0f0f1; --quiet: #9c9ca3;
+  --line: #2d2d30; --soft: #212123; --other: #5c5c63; --desk: #0b0b0c }[data-host=notion] { --bg: #fff; --ink: #32302c; --quiet: #73716c; --line: #e9e8e6; --soft: #f4f3f1; --other: #c3c1bc; --side: #f8f8f7  }
+:root[data-theme=dark] [data-host=notion] { --bg: #191919; --ink: #e6e5e3; --quiet: #9b9a97; --line: #2f2f2f; --soft: #262626; --other: #5f5e5b; --side: #202020  }[data-host=obsidian] { --bg: #fff; --ink: #222; --quiet: #5c5c5c; --line: #e0e0e0; --soft: #f3f3f3; --other: #bababa; --side: #f6f6f6  }
+:root[data-theme=dark] [data-host=obsidian] { --bg: #1e1e1e; --ink: #dadada; --quiet: #b3b3b3; --line: #363636; --soft: #2a2a2a; --other: #666; --side: #262626  }:root { --red: #e0352b; --blue: #257de0; --orange: #e2641f; --green: #368656; --violet: #6a4ce2; --pink: #d9558c; --teal: #009688; --yellow: #cf8a00; --gray: #76767d  }
+:root[data-theme=dark] { --red: #ff5a4f; --blue: #4a9af0; --orange: #e97533; --green: #3f9d68; --violet: #9887ef; --pink: #e8709f; --teal: #1fb3a3; --yellow: #d9a02b; --gray: #97979e  }
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+body { margin: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font, Inter), system-ui, "Apple SD Gothic Neo", sans-serif; font-variant-numeric: tabular-nums; overflow-x: clip }
+h1, h2, p, ul { margin: 0; padding: 0 } ul { list-style: none }
+button, input, textarea { font: inherit; color: inherit }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit }
+button:disabled { opacity: .4; cursor: default }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+
+/* Preview controls, not part of BARO */
+#pick { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; background: var(--bg); padding: 5px 12px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 13px }
+#pick button { min-height: 32px; padding: 0 11px; border-radius: 7px }
+#pick button[aria-pressed=true] { background: var(--soft); color: var(--ink); font-weight: 600 }
+#pick div { display: flex; gap: 2px } #pick [hidden] { display: none }
+#pick span { margin-left: auto }
+#stage { min-height: 0; display: grid }
+[data-size=phone] #stage { background: var(--desk); place-items: center; padding: 16px; overflow: auto }
+[data-size=phone] #app { width: min(390px, 100%); height: min(844px, 100%); border: 1px solid var(--line); border-radius: 32px }
+[data-narrow] #stage { padding: 0 } [data-narrow] #app { height: 100%; border: 0; border-radius: 0 }
+
+/* Measures every page shares: --gap between sections (their headings are 44px tall), 60px rows, 12px between things side by side. */
+:root { --gap: 40px; --edge: 48px }
+
+/* Shell */
+#app { min-height: 0; overflow: hidden; background: var(--bg); container: host / inline-size }
+.cq { min-height: 0; height: 100%; container: baro / inline-size }
+.shell { height: 100%; display: grid; grid-template: minmax(0, 1fr) / 64px minmax(0, 1fr) }
+nav { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; border-right: 1px solid var(--line) }
+nav button { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 11px; color: var(--quiet) }
+nav button:hover { color: var(--ink) }
+nav button[aria-current] { background: var(--soft); color: var(--ink) }
+nav [data-arg=settings] { margin-top: auto }
+nav [data-on]::after { content: ""; position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--red) }
+.shell main { overflow: auto; padding: 48px var(--edge) 64px }
+.page { max-width: 880px; margin: 0 auto }
+.half { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px }
+.lead-in { margin-bottom: 16px } .session .lead-in { margin-bottom: 0 }
+h1 { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em }
+h2 { font-size: 15px; font-weight: 600 } :is(.block, .hours) > h2 { min-height: 44px; display: flex; align-items: center }
+.q { color: var(--quiet) }
+.huge { font-size: 68px; line-height: 1; font-weight: 650; letter-spacing: -.045em }
+.b { min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--soft); font-weight: 500; white-space: nowrap }
+.b.main { background: var(--ink); color: var(--bg); font-weight: 600 }
+.b.bare { background: none; color: var(--quiet); padding: 0 } .acts .b + .bare, .photo .b + .bare { margin-left: 12px }
+.b.bare:hover { color: var(--ink) }
+.acts { display: flex; flex-wrap: wrap; gap: 8px }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; flex-wrap: wrap }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; border-top: 1px solid var(--line) }
+.row .grow { flex: 1 } .row .grow small { display: block; font-size: 13px; color: var(--quiet) }
+.name { font-weight: 550; overflow-wrap: anywhere }
+.face { position: relative; flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--quiet) } .face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover } .face svg { width: 52%; height: 52% }
+.face .dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2px solid var(--bg); box-sizing: border-box } .face.little { width: 28px; height: 28px } .face.big { width: 68px; height: 68px }
+.asker { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 59px } .asker:hover .name { text-decoration: underline; text-underline-offset: 3px } .asker small { display: block; font-size: 13px; color: var(--quiet) }
+.whois { flex-wrap: nowrap; justify-content: start } .whois > div { flex: 1; min-width: 0 } .whois h1 { overflow-wrap: anywhere } .row.photo { min-height: 96px } .row.photo small { margin-top: 6px }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--other) }
+.dot.focus { background: var(--green); box-shadow: none } .dot.break { background: var(--yellow); box-shadow: none } .dot.off { background: var(--red); box-shadow: none }
+input { width: 100%; height: 44px; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 15px } form > input { height: 60px }
+@media (pointer: coarse) { input, textarea { font-size: 16px } }
+.words { display: block; width: 100%; min-height: 96px; margin: 10px 0 12px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: none; resize: vertical } .words:focus-visible { outline: 0; border-color: var(--ink) } .words::placeholder { color: var(--quiet); opacity: 1 }
+input::placeholder { color: var(--quiet); opacity: 1 }
+input:focus-visible { outline: 0; border-top-color: var(--ink) }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--soft) }
+.seg button { min-height: 38px; padding: 0 14px; white-space: nowrap; border-radius: 8px; color: var(--quiet) }
+.seg button[aria-pressed=true] { background: var(--bg); color: var(--ink); font-weight: 600 }
+
+/* Bars: one shape for the week, a battle and a goal */
+.week { display: grid; grid-template-columns: repeat(var(--n, 7), 1fr); gap: 10px; height: 150px; margin-top: 32px }
+.week > div { display: grid; grid-template-rows: minmax(0, 1fr) 24px; text-align: center; font-size: 13px; color: var(--quiet) }
+.week .now { color: var(--ink); font-weight: 600 }
+.pair { display: flex; align-items: end; justify-content: center; gap: 4px; border-bottom: 1px solid var(--line) }
+.pair i { width: 100%; max-width: 22px; background: var(--ink); border-radius: 3px 3px 0 0 } .pair i + i { background: var(--other) }
+.meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden } .meter i { display: block; height: 100%; background: var(--ink); border-radius: 2px }
+
+/* Focus */
+.session { padding-bottom: var(--gap) }
+.session > input { height: 48px; border: 0; font-size: 22px; font-weight: 600; letter-spacing: -.015em }
+/* A running session stands apart, washed in its subject's color. */.live { --soft: color-mix(in oklab, var(--tint) 20%, var(--bg)); --quiet: color-mix(in oklab, var(--ink) 74%, var(--bg)); background: color-mix(in oklab, var(--tint) 11%, var(--bg)); border-radius: 14px; padding: 24px; margin-bottom: var(--gap)  }
+:root[data-theme=dark] .live { --soft: color-mix(in oklab, var(--tint) 36%, var(--bg)); background: color-mix(in oklab, var(--tint) 20%, var(--bg)) }
+.picked { display: grid; gap: 10px; margin-bottom: 40px } .title { font-size: 24px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; overflow-wrap: anywhere }
+.tags { display: flex; flex-wrap: wrap; gap: 6px } .tags span { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; border-radius: 15px; background: var(--soft); font-size: 14px; font-weight: 550 } .tags .dot { width: 9px; height: 9px; box-shadow: none; background: var(--tint) }
+.live .time { display: flex; align-items: end; flex-wrap: wrap; gap: 4px 20px } .down { display: grid; justify-items: start; padding-bottom: 12px; color: var(--quiet); font-size: 13px; line-height: 1.35 } .down b { font-size: 19px; font-weight: 550; font-variant-numeric: tabular-nums; color: var(--ink) }
+.pomo { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 0 24px } .lengths { margin-left: auto; color: var(--quiet); white-space: nowrap }
+.pills { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 34px -12px }
+.pills button { min-height: 40px; padding: 0 12px; border-radius: 9px; color: var(--quiet) }
+.pills button[aria-pressed=true] { background: var(--soft); color: var(--ink); font-weight: 550 }
+.clock { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 24px }
+.clock .huge { font-size: 104px }
+.box { flex: none; width: 20px; height: 20px; border: 1.5px solid var(--other); border-radius: 6px; display: grid; place-items: center; color: var(--bg) } .box svg { width: 13px; stroke-width: 3 }
+[aria-checked=true] .box { background: var(--ink); border-color: var(--ink) } [aria-checked=true] { color: var(--quiet); text-decoration: line-through }
+.bye { padding: 8px 0 24px } div.bye h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600 } .bye h3 .q, .bye label .q { font-weight: 400 } .bye .check { width: 100%; min-height: 44px; text-decoration: none; color: inherit } .bye .box { border-radius: 50% }
+.bye label { display: block; margin-top: 16px; font-weight: 600 } .bye .line { margin: 7px 0 14px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px } .bye .line:focus-within { border-color: var(--ink) } .bye .line input { width: 100%; min-height: 44px; border: 0; background: none; outline: 0 } .bye .wide { width: 100%; margin-top: 16px; text-align: center }
+.check { flex: 1; min-height: 48px; display: flex; align-items: center; gap: 12px }
+.x { width: 44px; height: 44px; display: grid; place-items: center end; color: var(--other); flex: none } .x svg { width: 15px } .x:hover { color: var(--ink) }
+.goal { display: block; padding-bottom: 12px } .goal > div:first-child { display: flex; align-items: center; gap: 8px; height: 43px }
+.new { display: grid; grid-template-columns: minmax(0, 1fr) 130px; } .new button { display: none } .new input + input { text-align: right }
+
+/* Battles */
+.lead { font-weight: 550 }
+.back { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: 0 0 16px -5px; color: var(--quiet) }
+.bio { margin-top: 14px; max-width: 60ch }
+.key { display: flex; align-items: center; gap: 7px; font-size: 14px } .key::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--ink) } .key.o::before { background: var(--other) }
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr)); gap: 12px }  .call + .blocks { margin-top: 12px }
+.card { border: 1px solid var(--line); border-radius: 14px; padding: 8px 16px }
+.card.empty { display: grid; align-content: center; justify-items: center; gap: 12px; min-height: 180px; text-align: center } .card.empty .acts { justify-content: center }
+.who { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px } .who small { display: block; font-size: 13px; font-weight: 400; color: var(--quiet) } .who:hover { text-decoration: underline; text-underline-offset: 3px }
+.score { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px } .score b { display: block; font-size: 38px; line-height: 1.15; font-weight: 650; letter-spacing: -.04em }
+.card .week { height: 92px; margin: 14px 0 0; gap: 5px } .card .pair { gap: 2px }
+.card table { margin-top: 12px; font-size: 14px } .card :is(th, td) { height: 34px; text-align: center } .card td:first-child { text-align: left } .card td:last-child { text-align: right }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px } .top .acts { margin-bottom: 8px }
+.heat .facts { margin-top: 8px }
+.map { display: grid; grid-template-columns: 30px minmax(0, 1fr); margin: 24px 0 0; --space: 3px; min-width: 640px; direction: ltr } .along { overflow-x: auto; direction: rtl; scrollbar-width: none } .along .names { position: sticky; left: 0; background: var(--bg) } .months { grid-column: 2; display: grid; grid-template-columns: repeat(var(--w), minmax(0, 1fr)); gap: var(--space); height: 20px; font-size: 12px; color: var(--quiet) } .months span { white-space: nowrap; width: 0; grid-row: 1 }
+.names { display: grid; grid-template-rows: repeat(7, 1fr); font-size: 12px; line-height: 1; color: var(--quiet) } .names span { align-self: center } .names span:nth-child(2) { grid-row: 3 } .names span:nth-child(3) { grid-row: 5 }
+.cells { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-template-columns: repeat(var(--w), minmax(0, 1fr)); gap: var(--space) } .cells > *, .rows i { aspect-ratio: 1; border-radius: 22% } .rows { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; margin-top: 24px } .ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px } .h0 { background: var(--soft) } .h1 { background: color-mix(in oklab, var(--ink) 24%, var(--bg)) } .h2 { background: color-mix(in oklab, var(--ink) 46%, var(--bg)) } .h3 { background: color-mix(in oklab, var(--ink) 70%, var(--bg)) } .h4 { background: var(--ink) }
+.scale { display: flex; align-items: center; gap: 4px; margin-top: 14px; font-size: 12px } .scale span { margin-left: auto; white-space: nowrap } .scale i { width: 11px; height: 11px; border-radius: 3px } .scale i:first-of-type { margin-left: 4px } .scale i:last-of-type { margin-right: 4px }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 16px 12px; margin: 24px 0 0 } .facts:has(> :nth-child(4)) { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) } .facts dt { font-size: 13px; color: var(--quiet) } .facts dd { margin: 2px 0 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em }
+.hours > p { font-size: 13px } .hours > div { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin: 4px 0 6px } .hours i { height: 28px; border-radius: 3px; background: var(--soft) } .hours .on { background: var(--ink) } .hours p:last-child { display: flex; justify-content: space-between }
+.pills button { display: flex; align-items: center; gap: 8px } .pills .dot, .part-row .dot, .ink .dot { width: 9px; height: 9px; box-shadow: none } .pills form { width: 130px } .pills input { height: 40px; border: 0; border-bottom: 1px solid var(--ink) }
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 8px 0 16px } .field { position: relative }
+.value, .menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; border-radius: 10px } .value { margin-top: 6px; padding: 0 12px; background: var(--soft); font-weight: 550 }
+.value span, .menu span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .field svg { flex: none; width: 16px; color: var(--quiet) } .field .dot { flex: none; width: 9px; height: 9px; box-shadow: none }
+.menu { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; min-width: 100%; width: max-content; max-width: 260px; max-height: 300px; overflow: auto; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .14) } .field:last-child .menu { left: auto; right: 0 }
+.menu button { padding: 0 10px } .menu button:is(:hover, [aria-pressed=true]) { background: var(--soft) } .menu form { border-top: 1px solid var(--line); margin-top: 5px } .menu input { height: 42px; border: 0; padding: 0 10px; font-size: 15px }
+.two { display: grid !important; grid-template-columns: 1fr 1fr } .card .pills { margin: 0; justify-content: center } .card .two button { justify-content: center }
+.pile { width: 100%; max-width: 22px; display: flex; flex-direction: column-reverse; gap: 1px; border-radius: 3px 3px 0 0; overflow: hidden } .pile b { min-height: 1px }
+.aim { margin: 16px 0 8px } 
+/* Today: two columns whose lines end level, the numbers on one baseline and the week's names with the last subject. */
+.day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "now facts" "far share"; gap: 16px 48px; align-items: last baseline } .now-at { grid-area: now } .so-far { grid-area: far; display: flex; flex-direction: column } .so-far > .q { margin-top: 7px } .so-far .week span { padding-top: 3px } .so-far .week { flex: 1 0 124px; height: 124px; margin-top: 16px }
+.day > .facts { grid-area: facts; margin: 0; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)) } .share { grid-area: share; display: flex; flex-direction: column } .so-far, .share { align-self: stretch } .share .part-row { flex: 0 1 44px; align-items: end; line-height: 24px } .share .split { flex: none } .share .split + .part-row { margin-top: auto } .part-row .dot { margin-bottom: 8px }
+ .split { display: flex; gap: 2px; height: 10px; margin: 10px 0 6px; border-radius: 5px; overflow: hidden } .part-row { display: flex; align-items: center; gap: 10px; min-height: 36px } .part-row .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .time { min-width: 66px; text-align: right }
+.aim + .q { margin-bottom: 16px } .step { display: flex; align-items: center } .step button { width: 44px; height: 44px; font-size: 20px; text-align: center; color: var(--quiet) } .step button:hover { color: var(--ink) } .step b { min-width: 62px; text-align: center } .step button:last-child { width: 30px; text-align: right }
+.ink { flex: none; width: 32px; margin-right: -12px; height: 44px; display: grid; place-items: center start } .inks { display: flex; flex-wrap: wrap; padding: 0 0 10px } .ink .dot { width: 14px; height: 14px } .inks .ink { width: 44px; margin: 0; place-items: center } .ink[aria-pressed=true] .dot { outline: 2px solid var(--ink); outline-offset: 3px } .edit { flex: 1; border: 0 } .edit:focus-visible { text-decoration: underline; text-decoration-color: var(--other); text-underline-offset: 4px }
+.browser { height: 100% } .browser > div { max-width: 620px !important; height: auto }
+.pills > span { min-height: 40px; display: flex; align-items: center; padding: 0 8px 0 12px }
+.versus { margin: -8px 0 0 } .versus tbody .gap :is(th, td) { font-weight: 600; color: var(--ink) } .versus tbody th { white-space: nowrap } .versus thead th:first-child { text-align: left } .versus tbody tr:first-child { font-weight: 600 } .versus tbody tr:first-child :is(th, td) { font-weight: 600; color: var(--ink) } .versus td, .versus th + th { width: 84px }
+.lengths input { display: inline-block; width: 38px; height: 34px; border: 0; border-radius: 7px; background: var(--soft); text-align: center; font-size: 15px } .lengths input:focus-visible { outline: 2px solid var(--ink) }
+.right { flex: 1; border: 0; text-align: right } .right:focus-visible { outline: 0; text-decoration: underline; text-decoration-color: var(--other); text-underline-offset: 4px }
+table { width: 100%; border-collapse: collapse } th, td { height: 46px; border-top: 1px solid var(--line); text-align: right; font-weight: 400 } th { text-align: left; color: var(--quiet) } thead th { border: 0; text-align: right; height: 32px }
+.best .row { min-height: 84px } .best .dot { display: inline-block; margin-right: 7px; box-shadow: none; vertical-align: 1px } .best .row > span:last-child { font-weight: 600 }
+.rank { width: 32px; color: var(--quiet) } .mine { font-weight: 650 } .mine .rank { color: var(--ink) }
+.gap { height: 26px }
+.switch { flex: none; width: 46px; height: 28px; padding: 3px; border-radius: 14px; background: var(--other) } .switch::after { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); transition: transform .15s }
+.switch[aria-checked=true] { background: var(--ink) } .switch[aria-checked=true]::after { transform: translateX(18px) }
+.block, .hours, .heat { margin-top: var(--gap) } .lead-in + .block { margin-top: 0 }
+.copy { display: flex; gap: 8px; padding-bottom: 14px } .copy .b { flex: none } .copy input { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px }
+
+@container baro (max-width: 719px) {
+  .shell { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) }
+  nav { flex-direction: row; gap: 4px; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--line) } nav [data-arg=settings] { margin: 0 0 0 auto }
+  .shell { --gap: 32px; --edge: 20px } .shell main { padding: 20px var(--edge) 40px } .half { grid-template-columns: minmax(0, 1fr); gap: var(--gap) } .day { display: block } .so-far { margin-top: 16px } .day > .facts { margin-top: 24px } .share { margin-top: 16px }
+  .huge { font-size: 56px } .clock .huge { font-size: 68px } .week { height: 124px }
+}
+@container baro (max-width: 479px) { .head { gap: 8px } .seg button { padding: 0 8px; font-size: 14px } .rows { grid-template-columns: repeat(15, minmax(0, 1fr)) } .live .acts { width: 100% } .live .acts .b { flex: 1; text-align: center } }
+@container baro (max-width: 359px) {
+  .live { padding: 16px 14px } .down { padding-bottom: 5px } .fields { grid-template-columns: minmax(0, 1fr) } .field:last-child .menu { left: 0; right: auto }
+  .shell { --edge: 16px } nav { padding: 6px; gap: 0 } nav button { width: 40px }
+  .lengths input { width: 32px; height: 32px } .versus td, .versus th + th { width: 58px }
+  .huge { font-size: 44px } .clock .huge { font-size: 56px } .week { gap: 6px; font-size: 12px } .new { grid-template-columns: minmax(0, 1fr) 104px }
+  .b { padding: 0 14px } .pills { margin-bottom: 22px }
+}
+
+/* The way in: a first screen inside Obsidian, then the browser */
+.shell.hello { grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 24px; overflow: auto } .hello > div { width: min(320px, 100%) }
+.brand { font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -.045em } .brand + p { margin: 10px 0 30px; font-size: 17px; text-wrap: balance }
+.wide { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center } .g { stroke: none; width: 18px; height: 18px } .wide + .q { margin-top: 14px; font-size: 13px }
+.web:not(:has(> .url)) { grid-template-rows: minmax(0, 1fr) !important } .web { position: relative; height: 100%; display: grid; grid-template-rows: 44px minmax(0, 1fr) } .note-bar { position: absolute; left: 50%; bottom: 20px; translate: -50%; z-index: 9; width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 14px }
+.url { display: grid; place-items: center; background: var(--soft); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--quiet) }
+.entry { overflow: auto; display: grid; padding: 40px 24px 60px } .entry > div { width: min(380px, 100%); margin: auto } .entry h1:focus { outline: 0 }
+.entry label { display: block; margin-top: 24px; font-weight: 550 } .entry label .q { font-weight: 400 } .entry .line { display: flex; align-items: center; margin-top: 7px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px } .entry .line:focus-within { border-color: var(--ink) } .entry .line input { height: 46px; border: 0 } .line > span { color: var(--quiet); font-size: 16px } #newid { text-transform: lowercase } #newid::placeholder { text-transform: none }
+.entry .hint { min-height: 20px; margin-top: 6px; font-size: 13px; color: var(--quiet) } .entry .hint[data-bad] { color: var(--ink); font-weight: 600 } .entry .wide { margin-top: 28px }
+.entry .photo { display: flex; align-items: center; gap: 16px; margin-top: 26px } .entry .photo small { display: block; margin-top: 6px }
+.steps { margin: 26px 0 0; padding: 0; list-style: none; counter-reset: n } .steps li { counter-increment: n; position: relative; padding: 0 0 22px 36px } .steps li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); font-size: 13px; font-weight: 600 } .steps .copy { padding: 10px 0 0 } .steps .copy + .q { margin-top: 8px } .entry .q a { color: inherit }
+
+/* Notion: BARO is only what sits in the embeds */
+.host { height: 100%; display: grid; grid-template-columns: 220px minmax(0, 1fr) }
+.host aside { padding: 14px 8px; background: var(--side); font-size: 14px; color: var(--quiet) }
+.host aside p { min-height: 30px; padding: 4px 10px; border-radius: 6px } .host aside p[data-on] { background: var(--line); color: var(--ink); font-weight: 550 }
+.doc { overflow: auto; padding: 56px 48px 90px } .doc > div { max-width: 820px; margin: 0 auto }
+.doc > div > h1 { font-size: 36px; font-weight: 700; margin-bottom: 20px } .doc h3 { font-size: 19px; font-weight: 600; margin: 30px 0 8px; line-height: 1.3 }
+
+.embed { position: relative; max-width: 100% } .embed > .cq { border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
+.grip { position: absolute; display: grid; place-items: center; touch-action: none } .grip::after { content: ""; border-radius: 3px; background: var(--other); opacity: .55 } .grip:is(:hover, :focus-visible)::after { opacity: 1; background: var(--ink) } .grip:focus-visible { outline: 0 }
+.grip[data-grip=w] { top: 0; bottom: 0; right: -18px; width: 18px; cursor: ew-resize } .grip[data-grip=w]::after { width: 5px; height: 44px }
+.grip[data-grip=h] { left: 0; right: 0; bottom: -18px; height: 18px; cursor: ns-resize } .grip[data-grip=h]::after { width: 44px; height: 5px }
+.embed .cq { container-type: size }
+/* A short block becomes a timer: the clock comes first, the rest is a scroll away. */
+@container baro (max-height: 479px) {
+  nav { padding-block: 2px } nav button { height: 38px } .shell main { padding-block: 12px 20px } .plain { display: none }
+  .live { padding: 12px 16px 14px; margin-bottom: 26px; border-radius: 14px } .picked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px } .title { font-size: 17px } .tags span { min-height: 26px } .down { padding-bottom: 4px } .live .clock { gap: 10px } .live .acts { width: auto; gap: 6px; flex-wrap: nowrap } .live .acts .b { flex: none; padding: 0 11px } .live .time { gap: 12px; flex-wrap: nowrap } .live .clock .huge { font-size: 40px } .down b { font-size: 16px }
+  .session { display: flex; flex-direction: column; padding-bottom: 30px } .session .clock { order: -1; padding-bottom: 20px } .clock .huge, .huge { font-size: 48px }
+}
+
+/* Obsidian: a tab of its own, or the right sidebar beside a note */
+.obs { position: relative; height: 100%; display: grid; grid-template-columns: 44px 210px minmax(0, 1fr) }
+.obs[data-place=side] { grid-template-columns: 44px 180px minmax(0, 1fr) 330px }
+.ribbon { background: var(--side); border-right: 1px solid var(--line); display: grid; justify-items: center; grid-template-rows: auto auto 1fr; gap: 4px; padding-top: 48px; color: var(--quiet) } .ribbon svg { width: 18px } .ribbon button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px } .ribbon button:hover { background: var(--line) } .ribbon .gear { align-self: end; margin-bottom: 14px } .ribbon span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px } .ribbon [data-on] { background: var(--line); color: var(--ink) }
+.files { background: var(--side); border-right: 1px solid var(--line); padding: 48px 10px; font-size: 13px; color: var(--quiet) } .files p { min-height: 28px; padding: 4px 10px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .files [data-on] { background: var(--line); color: var(--ink) }
+.pane { display: grid; grid-template-rows: 40px minmax(0, 1fr); min-height: 0 } .pane + .pane { border-left: 1px solid var(--line) }
+.tab { background: var(--side); border-bottom: 1px solid var(--line); display: flex; align-items: end; padding: 0 10px; font-size: 13px } .tab button { padding: 7px 18px 9px; color: var(--quiet) } .tab button[data-on] { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; margin-bottom: -1px } .tab span { padding: 7px 34px 7px 14px; margin-bottom: -1px; background: var(--bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0 } .tab.icon span { padding: 7px 12px } .tab svg { width: 17px; height: 17px }
+.note { overflow: auto; padding: 44px 40px } .note > div { max-width: 620px; margin: 0 auto; display: grid; gap: 14px } .note h1 { font-size: 26px }
+/* The page behind an open window waits. */
+.shell { position: relative } .window { width: min(400px, 100%); max-height: 100%; overflow: auto; padding: 14px 22px 22px; background: var(--bg); border-radius: 16px } .window .head { flex-wrap: nowrap } .window .head h2 { font-size: 18px } .window .x { color: var(--ink) } .window .row > svg { width: 18px } .window .none { padding: 12px 0 }
+.lengths-of { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px } .lengths-of button { min-height: 42px; border-radius: 10px; text-align: center; background: var(--soft); color: var(--quiet); white-space: nowrap; font-size: 14px } .lengths-of button[aria-pressed=true] { background: var(--ink); color: var(--bg); font-weight: 600 } .window > .q { margin-top: 14px } .window .send { width: 100%; margin-top: 18px; text-align: center }
+.veil { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .35) }
+.prefs { width: min(720px, 100%); min-height: min(340px, 100%); display: grid; grid-template-columns: 190px minmax(0, 1fr); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden } .prefs > div { padding: 18px 24px } .prefs .list { padding: 18px 10px; background: var(--side); font-size: 14px } .prefs .list p { padding: 5px 12px; border-radius: 6px } .prefs .list p.q { margin-top: 12px; font-size: 13px } .prefs .list [data-on] { background: var(--line) } .prefs .row { min-height: 66px } .prefs h2 { font-size: 18px }
+.obs.phone { display: block } .obs.phone .tab { justify-content: center; align-items: center; font-weight: 600; background: var(--bg) }
+@container host (max-width: 1000px) { .obs[data-place=side] { grid-template-columns: 44px minmax(0, 1fr) 320px } .obs[data-place=side] .files { display: none } }
+@container host (max-width: 860px) { .obs[data-place=tab] { grid-template-columns: 44px minmax(0, 1fr) } .files, .host aside { display: none } .host { grid-template-columns: minmax(0, 1fr) } }
+@container host (max-width: 560px) { .prefs { grid-template-columns: minmax(0, 1fr) } .prefs .list { display: none } .doc { padding: 30px 20px 60px } .doc > div > h1 { font-size: 30px } .cols { grid-template-columns: minmax(0, 1fr); gap: 0 } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+#pick { display: none } #app > .cq { container-type: size } .browser .note-bar { position: fixed }
+.shell main { padding-bottom: calc(40px + var(--below, 0px)) } .note-bar { bottom: calc(20px + var(--below, 0px)) } .window { max-height: calc(100% - var(--below, 0px)) }
+</style>
+</head>
+<body>
+<div id="pick" hidden><div id="way"></div><div id="size"></div></div><div id="stage"><div id="app"></div></div>
+<input id="photo" type="file" accept="image/*" hidden>
+<script>
+{
+const ICON = {"dashboard": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" /></svg>", "settings": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" /></svg>", "check": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\" /></svg>", "x": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" /></svg>", "back": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m15 18-6-6 6-6\" /></svg>", "focus": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10 2h4M12 14l3-3\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/></svg>", "battles": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.500 3.500M5 14l4 4M7 17l-3 3M3 19l2 2\"/></svg>", "friends": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.870\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></svg>", "down": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>", "person": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/></svg>", "files": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 4h6l2 3h8v13H4z\"/></svg>", "ranking": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\" /> <path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\" /> <path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\" /> <path d=\"M4 22h16\" /> <path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\" /> <path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\" /></svg>"}
+const GOOGLE = '<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>'
+const PAGES = ['dashboard', 'focus', 'battles', 'ranking', 'friends', 'settings'], MIN = 60000
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+const cap = s => s[0].toUpperCase() + s.slice(1)
+const num = n => (n < 0 ? '\u2212' : '') + Math.abs(n).toLocaleString('en-US')
+const mins = m => m >= 60 ? Math.floor(m / 60) + 'h ' + m % 60 + 'm' : m + 'm'
+const clock = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, p = n => String(n).padStart(2, '0'); return (h ? h + ':' + p(m) : m) + ':' + p(t % 60) }
+
+const {place: PLACE, shared: ALL} = window.frameElement.baro
+const {me, people, PLACES, D} = ALL, WEEK = () => D.week
+// Each place keeps its own page, friend, menu and window; `spot` is the one being drawn or used.
+let spot = PLACE
+const S = new Proxy(ALL.S, {get: (t, k) => k in PLACES.main ? PLACES[spot][k] : t[k], set: (t, k, v) => { (k in PLACES.main ? PLACES[spot] : t)[k] = v; return true }})
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+
+// The ID never changes and finds people; the display name is what everyone sees.
+
+const nick = id => esc(id === me.name ? me.nick || id : people[id]?.nick || ALL.names[id] || id)
+const pic = id => id === me.name ? me.photo : people[id]?.photo || ALL.photos?.[id]
+const face = (id, kind = '', state = '') => `<span class="face ${kind}" aria-hidden="true">${pic(id) ? `<img src="${esc(pic(id))}" alt="">` : ICON.person}${state ? `<i class="dot ${state}"></i>` : ''}</span>`
+
+
+
+
+const COLORS = ['blue', 'orange', 'green', 'violet', 'pink', 'teal', 'yellow', 'gray']
+const LENGTHS = [[1, '1 day'], [3, '3 days'], [7, '7 days'], [30, '30 days']]
+const subject = id => S.subjects.find(x => x.id === id) || {id, name: 'Deleted', color: 'gray'}
+const tint = id => `var(--${subject(id).color})`
+const m = ms => Math.floor(ms / MIN), today = u => u.days[6]
+const total = (u, from) => u.days.slice(from).reduce((a, d) => ({focus: a.focus + m(d.focus), rest: a.rest + m(d.rest)}), {focus: 0, rest: 0})
+// part: how far into the next minute the running session was at the last answer; run: what went by since then.
+const grown = (u, part = [0, 0]) => { const [focus, rest] = ['focus', 'rest'].map((k, i) => Math.floor((part[i] + (u.run?.[k] || 0)) / MIN)); return {focus, rest, points: focus - rest} }
+const points = (u, from) => { if (u.points != null) return u.points + grown(u, u.part).points; const t = total(u, from); return t.focus - t.rest }
+const lasts = n => n === 1 ? '1 day' : n + ' days'
+
+
+
+const act = (name, text, kind = '', arg = '') => `<button class="b ${kind}" data-do="${name}" data-arg="${esc(arg)}">${text}</button>`
+const seg = (name, list, on) => `<div class="seg">${list.map(([v, t]) => `<button data-do="${name}" data-arg="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`
+const field = (kind, label, list, now, more = '') => {
+  const open = S.menu === kind, dot = c => c ? `<i class="dot" style="background:${c}"></i>` : '', [, name, color] = list.find(x => x[0] === now) || list[0]
+  return `<div class="field"><span class="q">${label}</span><button class="value" data-do="menu" data-arg="${kind}" aria-label="${label}: ${esc(name)}" aria-expanded="${open}">${dot(color)}<span>${esc(name)}</span>${ICON.down}</button>${open ? `<div class="menu" role="group" aria-label="${label}" data-s="menu${kind}">${list.map(([v, t, c]) => `<button data-do="${kind}" data-arg="${v}" aria-pressed="${v === now}">${dot(c)}<span>${esc(t)}</span>${v === now ? ICON.check : ''}</button>`).join('')}${more}</div>` : ''}</div>`
+}
+const bars = (list, labels, now) => {
+  const top = Math.max(60, ...list.flat())
+  return `<div class="week" style="--n:${list.length}">${list.map((d, i) => `<div class="${i === now ? 'now' : ''}"><div class="pair">${d.map(v => `<i style="height:${Math.max(0, v) / top * 100}%" title="${num(v)}"></i>`).join('')}</div><span>${labels[i]}</span></div>`).join('')}</div>`
+}
+const word = d => MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate()
+const STATE = {focus: 'Focusing', break: 'On a break', off: ''}
+
+
+const result = gap => gap ? (gap > 0 ? 'Won by ' : 'Lost by ') + Math.abs(gap) : 'Tie'
+const rate = gaps => gaps.length ? Math.round(gaps.filter(g => g > 0).length / gaps.length * 100) + '%' : 'None yet'
+const hm = n => n % 60 ? mins(n) : n / 60 + 'h'
+const title = (n, state) => `<div class="head whois">${face(n, 'big')}<div><h1>${nick(n)}</h1><p class="q">@${esc(n)}</p>${state ? `<p class="q">${state}</p>` : ''}</div></div>`
+const differ = (a, b) => { const d = Math.floor(a / 1000) - Math.floor(b / 1000); return d ? (d > 0 ? '+' : '\u2212') + clock(Math.abs(d) * 1000) : '0:00' }
+const facts = list => `<dl class="facts">${list.map(([t, v, live]) => `<div><dt>${t}</dt><dd ${live ? `data-n="${live}"` : ''}>${v}</dd></div>`).join('')}</dl>`
+const buttons = () => me.state === 'off' ? act('start', 'Start', 'main') : act(me.state === 'focus' ? 'break' : 'resume', me.state === 'focus' ? 'Break' : 'Resume') + act('end', 'End', 'main')
+// The same stretch of time done as a textbook Pomodoro. It has nothing to do with the countdown shown during a session.
+function pomodoro() {
+  const all = S.timer.focus + S.timer.breaks, [f, r] = S.pomo.map(n => n * MIN), rounds = Math.floor(all / (f + r)), rest = all % (f + r)
+  return {focus: rounds * f + Math.min(rest, f), rest: rounds * r + Math.max(0, rest - f)}
+}
+const busy = n => [...S.battles, ...S.waiting, ...S.calls].some(b => b.with === n)
+// The first line of every page: its name, and on the right what belongs to the whole page.
+const lead_in = (name, right = '') => `<div class="head lead-in ${right ? '' : 'plain'}"><h1>${name}</h1>${right}</div>`
+const VIEW = {
+  today() {
+    const done = m(today(me).focus), t = total(me, WEEK()), week = [0, 1, 2, 3, 4, 5, 6].map(i => me.days[WEEK() + i] || null), top = Math.max(60, ...week.map(d => d ? m(d.focus) : 0))
+    const by = {}; for (const d of S.span === 'today' ? [today(me)] : week) if (d) for (const [k, v] of Object.entries(d.by)) by[k] = (by[k] || 0) + v
+    const parts = Object.entries(by).filter(e => m(e[1])).sort((a, b) => b[1] - a[1]), all = parts.reduce((n, e) => n + e[1], 0)
+    const order = Object.keys(by).length ? S.subjects.map(x => x.id) : [], tall = d => [...order.filter(k => d.by[k]), ...Object.keys(d.by).filter(k => !order.includes(k))]
+    return `<div class="now-at"><div class="top"><p class="q">Today</p>${me.state === 'off' ? '' : `<div class="acts">${buttons()}</div>`}</div><h1 class="huge">${mins(done)}</h1></div>
+      <div class="so-far"><div class="meter"><i style="width:${Math.min(100, done / S.target * 100)}%"></i></div><p class="q">${done < S.target ? mins(S.target - done) + ' to go of ' + hm(S.target) : hm(S.target) + ' goal met'}</p>
+      <div class="week">${week.map((d, i) => `<div class="${i === 6 - WEEK() ? 'now' : ''}"><div class="pair">${d ? `<div class="pile" style="height:${m(d.focus) / top * 100}%">${tall(d).map(k => `<b style="flex:${d.by[k]};background:${tint(k)}" title="${esc(subject(k).name)} ${mins(m(d.by[k]))}"></b>`).join('')}</div>` : ''}</div><span>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}</span></div>`).join('')}</div></div>
+      ${facts([['This week', mins(t.focus)], ['Daily average', mins(Math.round(t.focus / (7 - WEEK())))], ['Time on focus', t.focus ? Math.round(t.focus / (t.focus + t.rest) * 100) + '%' : 'None yet']])}
+      <div class="share"><div class="head"><h2>Subjects</h2>${seg('span', [['today', 'Today'], ['week', 'This week']], S.span)}</div>
+        ${parts.length ? `<div class="split">${parts.map(([k, v]) => `<i style="flex:${v};background:${tint(k)}"></i>`).join('')}</div>` : ''}${parts.map(([k, v]) => `<div class="part-row"><i class="dot" style="background:${tint(k)}"></i><span class="grow">${esc(subject(k).name)}</span><span class="q">${Math.round(v / all * 100)}%</span><span class="time">${mins(m(v))}</span></div>`).join('') || '<p class="q">No focus yet</p>'}</div>`
+  },
+  hours() {
+    const top = Math.max(...D.hours), pairs = D.hours.map((n, i) => n + (D.hours[i + 1] || 0)), at = pairs.indexOf(Math.max(...pairs)), level = D.hours.map(n => n ? Math.ceil(n / top * 4) : 0)
+    return `<section class="hours"><h2>When you focus</h2><div role="img" aria-label="${top ? `You focus most from ${at}:00 to ${at + 2}:00` : 'No focus yet'}">${level.map(n => `<i style="opacity:${n ? .16 + n * .21 : 1}" class="${n ? 'on' : ''}"></i>`).join('')}</div><p class="q"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></p></section>`
+  },
+  friends() {
+    const field = `<form data-form="friend"><input id="friend" value="${esc(S.query)}" aria-label="Find people by ID" placeholder="Find people by ID" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false"></form>`
+    const top = lead_in('Friends', act('invite', 'Invite'))
+    if (S.query) return `${top}${field}<div role="status">${VIEW.found()}</div>`
+    return `${top}${S.invite ? `<div role="status">${S.invite === 'copied' ? '<p class="q" style="padding-bottom:12px">Invitation copied. Paste it into a message to a friend.</p>' : `<label class="q" for="invitation">Copy this and send it to a friend.</label><textarea id="invitation" class="words" readonly rows="4">${esc(invitation())}</textarea>`}</div>` : ''}${field}${S.asks.map(n => `<div class="row"><button class="asker" data-do="who" data-arg="${n}">${face(n)}<span class="grow name">${nick(n)}<small>@${n}</small></span></button>${act('yes', 'Accept', 'main', n)}${act('no', 'Decline', 'bare', n)}</div>`).join('')}
+      ${S.friends.map(n => { const p = people[n]; return `<button class="row" data-do="who" data-arg="${n}">${face(n, '', p.state)}<span class="grow name">${nick(n)}<small>@${n}</small></span><span class="q">${STATE[p.state] || (p.history ? mins(m(today(p).focus)) : '')}</span></button>` }).join('')}
+      ${S.sent.map(n => `<div class="row">${face(n)}<span class="grow name">${nick(n)}<small>@${esc(n)}</small></span><span class="q">Requested</span></div>`).join('')}${S.friends.length + S.asks.length + S.sent.length ? '' : '<p class="row q">No friends yet. Invite someone, or find them by their ID.</p>'}`
+  },
+  // People whose ID begins with what is typed. The name opens the profile, the button sends the request.
+  found() {
+    if (S.query.length < 2) return '<p class="row q">Type at least 2 letters.</p>'
+    const list = ALL.find(S.query)
+    if (!list) return '<p class="row q">Looking\u2026</p>'
+    return list.filter(n => !S.blocked.includes(n)).map(n => `<div class="row"><button class="asker" data-do="who" data-arg="${n}">${face(n)}<span class="grow name">${nick(n)}<small>@${n}</small></span></button>${S.friends.includes(n) ? '<span class="q">Friend</span>' : S.sent.includes(n) ? '<span class="q">Requested</span>' : S.asks.includes(n) ? act('yes', 'Accept', 'main', n) : act('befriend', 'Add friend', 'main', n)}</div>`).join('') || '<p class="row q">No ID begins with this.</p>'
+  },
+  dashboard: () => `${lead_in('Dashboard')}<div class="day">${VIEW.today()}</div>${VIEW.hours()}${VIEW.heat()}`,
+  // One square a day, always as wide as the page: 1 and 3 months run in rows of 30 days, a year has one column a week from Monday. A day needs KEEP minutes for the streak; today does not break it before it ends.
+  heat() {
+    const KEEP = 10
+    const all = [...D.past, ...me.days.map(d => m(d.focus))], days = all.slice(-S.period), last = new Date(D.today), first = (((last.getUTCDay() + 6) % 7 + 1 - days.length) % 7 + 7) % 7
+    const date = i => new Date(last - (days.length - 1 - i) * 86400000)
+    const streak = list => { let n = 0; for (let i = list.length - 1 - (list.at(-1) >= KEEP ? 0 : 1); i >= 0 && list[i] >= KEEP; i--) n++; return n }
+    let longest = 0, run = 0; for (const d of days) { run = d >= KEEP ? run + 1 : 0; longest = Math.max(longest, run) }
+    const weeks = Math.ceil((first + days.length) / 7), months = days.map((_, i) => i).filter(i => date(i).getUTCDate() === 1 && Math.floor((first + i) / 7) < weeks - 1)
+    const squares = days.map((n, i) => `<i class="h${n ? Math.min(4, Math.floor(n / 60) + 1) : 0}" title="${word(date(i))}: ${n ? mins(n) : 'no focus'}"></i>`).join('')
+    return `<section class="heat"><div class="head"><h2>Focus days</h2>${seg('heat', [[30, '1 month'], [90, '3 months'], [365, '1 year']], S.period)}</div>
+      ${facts([['Streak', lasts(streak(all))], ['Longest streak', lasts(longest)], ['Days with focus', days.filter(Boolean).length + ' of ' + days.length]])}
+      ${days.length > 90 ? `<div class="along"><div class="map" style="--w:${weeks}" role="img" aria-label="Focus on ${days.filter(Boolean).length} of the last ${days.length} days"><div class="months">${months.map(i => `<span style="grid-column:${Math.floor((first + i) / 7) + 1}">${MONTHS[date(i).getUTCMonth()]}</span>`).join('')}</div><div class="names"><span>Mon</span><span>Wed</span><span>Fri</span></div>
+        <div class="cells">${'<b></b>'.repeat(first)}${squares}</div></div></div>` : `<div class="rows" role="img" aria-label="Focus on ${days.filter(Boolean).length} of the last ${days.length} days">${squares}</div><p class="q ends"><span>${word(date(0))}</span><span>Today</span></p>`}
+      <p class="q scale">Less${[0, 1, 2, 3, 4].map(n => `<i class="h${n}"></i>`).join('')}More<span>Streak: 10 min a day</span></p></section>`
+  },
+  session() {
+    const t = S.timer, done = m(today(me).focus), goal = S.goals[t.goal]
+    // While it runs: a section of its own in the subject's color, with only what was picked, the time and the buttons.
+    if (me.state !== 'off') return `${lead_in('Focus')}<section class="live" style="--tint:${tint(t.subject)}"><div class="picked">${t.title ? `<h2 class="title">${esc(t.title)}</h2>` : ''}<p class="tags"><span><i class="dot"></i>${esc(subject(t.subject).name)}</span>${goal ? `<span>${esc(goal.text)}</span>` : ''}</p></div>
+      <div class="clock"><div><p class="q">${me.state === 'break' ? 'Break' : 'Focus'}</p><div class="time"><div class="huge" data-n="clock"></div>${S.pomo.on ? '<p class="down"><span data-n="next"></span><b data-n="left"></b></p>' : ''}</div></div><div class="acts">${buttons()}</div></div></section>`
+    const l = S.last, line = (name, f, b) => `<tr><th scope="row">${name}</th><td>${clock(f)}</td><td>${clock(b)}</td></tr>`
+    return `<section class="session">${lead_in('Focus', `<span class="step"><span class="q">Goal</span><button data-do="target" data-arg="-30" aria-label="30 minutes less" ${S.target <= 30 ? 'disabled' : ''}>\u2212</button><b>${hm(S.target)}</b><button data-do="target" data-arg="30" aria-label="30 minutes more" ${S.target >= 960 ? 'disabled' : ''}>+</button></span>`)}<div class="meter aim"><i style="width:${Math.min(100, done / S.target * 100)}%"></i></div><p class="q">${mins(done)} today</p>
+      <input id="title" aria-label="What are you working on?" placeholder="What are you working on?" value="${esc(t.title)}" maxlength="60" autocomplete="off">
+      <div class="fields">${field('subject', 'Subject', S.subjects.map(x => [x.id, x.name, tint(x.id)]), t.subject, S.subjects.length > 7 ? '' : '<form data-form="subject"><input id="subject" aria-label="New subject" placeholder="New subject" maxlength="24" autocomplete="off"></form>')}${field('goal', 'Goal', [[-1, 'None'], ...S.goals.map((g, i) => [i, g.text])], t.goal)}</div>
+      <div class="pomo"><button class="switch" role="switch" aria-checked="${S.pomo.on}" aria-label="Pomodoro" data-do="pomodoro"></button><span>Pomodoro</span>${S.pomo.on ? `<span class="lengths"><input id="pomo0" aria-label="Pomodoro focus minutes" inputmode="numeric" maxlength="3" value="${S.pomo[0]}"> / <input id="pomo1" aria-label="Pomodoro break minutes" inputmode="numeric" maxlength="2" value="${S.pomo[1]}"> min</span>` : ''}</div>
+      <div class="clock"><div><p class="q">Focus</p><div class="huge" data-n="clock"></div></div><div class="acts">${buttons()}</div></div>
+      ${l ? `<section class="block"><h2>Last session</h2><table class="versus"><thead><tr><th></th><th scope="col">Focus</th><th scope="col">Break</th></tr></thead><tbody>${line('You', l.focus, l.breaks)}${line(`Pomodoro ${l.of}`, l.po.focus, l.po.rest)}<tr class="gap"><th scope="row">Difference</th><td>${differ(l.focus, l.po.focus)}</td><td>${differ(l.breaks, l.po.rest)}</td></tr></tbody></table></section>` : ''}</section>`
+  },
+  todo() {
+    return `${S.todos.map((t, i) => `<div class="row"><button class="check" role="checkbox" aria-checked="${t.done}" data-do="done" data-arg="${i}"><span class="box">${t.done ? ICON.check : ''}</span>${esc(t.text)}</button><button class="x" data-do="untodo" data-arg="${i}" aria-label="Delete ${esc(t.text)}">${ICON.x}</button></div>`).join('')}<form data-form="todo"><input id="todo" aria-label="New to-do" placeholder="New to-do" maxlength="80" autocomplete="off"></form>`
+  },
+  goals() {
+    const on = me.state !== 'off'
+    return `${S.goals.map((g, i) => `<div class="row goal"><div><span class="grow">${esc(g.text)}</span><span class="q">${mins(m(g.ms))} of ${g.hours}h</span><button class="x" data-do="ungoal" data-arg="${i}" aria-label="Delete ${esc(g.text)}" ${on ? 'disabled' : ''}>${ICON.x}</button></div><div class="meter"><i style="width:${Math.min(100, g.ms / (g.hours * 60 * MIN) * 100)}%"></i></div></div>`).join('')}<form data-form="goal" class="new"><input id="goal" aria-label="New goal" placeholder="New goal" maxlength="40" autocomplete="off"><input id="hours" aria-label="Hours a week" placeholder="Hours a week" inputmode="numeric" maxlength="2" autocomplete="off"><button>Add</button></form>`
+  },
+  focus: () => `${VIEW.session()}<div class="half"><section><div class="head"><h2>To-do</h2></div>${VIEW.todo()}</section><section><div class="head"><h2>Goals this week</h2></div>${VIEW.goals()}</section></div>`,
+  battles() {
+    const used = S.battles.length + S.waiting.length
+    return `${lead_in('Battles', `<span class="q">Win rate ${rate(S.past.map(p => p[2]))}</span>`)}${S.calls.map(c => `<div class="row call">${face(c.with)}<span class="grow name">${nick(c.with)}<small>Battle, ${lasts(c.length)}</small></span>${used < 3 ? act('take', 'Accept', 'main', c.with) : '<span class="q">3 battles at most</span>'}${act('refuse', 'Decline', 'bare', c.with)}</div>`).join('')}<div class="blocks">
+      ${S.battles.map(battle).join('')}
+      ${S.waiting.map(w => `<section class="card empty">${face(w.with)}<p class="name">${nick(w.with)}</p><p class="q">${lasts(w.length)}, waiting for an answer</p>${act('cancel', 'Cancel', '', w.with)}</section>`).join('')}
+      ${used < 3 ? `<section class="card empty">${act('pick', 'New battle', 'main')}</section>` : ''}</div>
+      <section class="block"><h2>Past battles</h2>${S.past.length ? '' : '<p class="row q">No battles yet</p>'}${S.past.map(([n, when, gap]) => `<button class="row" data-do="who" data-arg="${n}">${face(n)}<span class="grow name">${nick(n)}<small>${when}</small></span><span>${result(gap)}</span></button>`).join('')}</section>`
+  },
+  profile() {
+    if (!S.friends.includes(S.friend)) return VIEW.stranger(S.friend)
+    const n = S.friend, p = people[n], ours = S.past.filter(b => b[0] === n), won = ours.filter(b => b[2] > 0).length, live = S.battles.find(b => b.with === n)
+    const list = (rows, none) => rows.map(([a, b, c]) => `<div class="row"><span class="grow">${a}${b ? `<small>${b}</small>` : ''}</span><span>${c}</span></div>`).join('') || `<p class="row q">${none}</p>`
+    return `<button class="back" data-do="who" data-arg="">${ICON.back}Back</button>${title(n, STATE[p.state])}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
+      ${facts([['You won', ours.length ? won + ' of ' + ours.length : 'None yet'], ...(p.record ? [['Win rate', rate([...ours.map(b => -b[2]), ...p.others.map(b => b[2])])]] : []), ...(p.history ? [['Today', mins(m(today(p).focus))], ['This week', mins(total(p, WEEK()).focus)]] : [])])}
+      ${p.history ? bars([0, 1, 2, 3, 4, 5, 6].map(i => [p.days[WEEK() + i] ? m(p.days[WEEK() + i].focus) : 0]), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], 6 - WEEK()) : ''}
+      <section class="block"><h2>Battles with you</h2>${list([...(live ? [['Now', ALL.measure(live).left, lead(live)]] : []), ...ours.map(b => [b[1], '', result(b[2])])], 'No battles yet')}</section>
+      ${p.record ? `<section class="block"><h2>Battles with others</h2>${list(p.others.map(b => [nick(b[0]), b[1], result(b[2])]), 'No battles yet')}</section>` : ''}
+      ${!p.history || !p.record ? `<p class="q" style="margin-top:24px">${nick(n)} keeps ${!p.history && !p.record ? 'focus history and other battles' : p.history ? 'other battles' : 'focus history'} private.</p>` : ''}
+      <div class="acts" style="margin-top:24px">${busy(n) || S.battles.length + S.waiting.length > 2 ? '' : act('dare', 'Battle', 'main', n)}${act('remove', S.sure === n ? 'Tap again to remove' : 'Remove friend', 'bare', n)}</div>${VIEW.safety(n)}`
+  },
+  // Below every profile but my own: end all contact, or tell the maker about someone.
+  safety(n) {
+    return `<div class="acts" style="margin-top:12px">${act('block', S.sure === 'block ' + n ? 'Tap again to block' : 'Block', 'bare', n)}${act('report', S.reporting === n ? 'Cancel' : 'Report', 'bare', n)}</div>${S.reporting === n ? `<div class="bye"><h3>What is wrong?</h3>${reasons(WRONG)}
+      <label for="wrong">Anything else? <span class="q">optional</span></label><div class="line"><input id="wrong" maxlength="200" autocomplete="off"></div><p class="q">Only the maker of BARO reads this. ${nick(n)} is not told.</p>${act('accuse', 'Send report', 'main wide', n)}</div>` : ''}`
+  },
+  // The window for a new battle: who, how long, send.
+  challenge() {
+    const free = S.friends.filter(n => !busy(n))
+    return `<div class="veil"><section class="window" role="dialog" aria-modal="true" aria-label="New battle" data-s="challenge"><div class="head"><h2>New battle</h2><button class="x" data-do="pick" aria-label="Close">${ICON.x}</button></div>
+      ${free.length ? `<div role="group" aria-label="Friend">${free.map(n => `<button class="row" data-do="rival" data-arg="${n}" aria-pressed="${S.rival === n}">${face(n)}<span class="grow name">${nick(n)}<small>@${n}</small></span>${S.rival === n ? ICON.check : ''}</button>`).join('')}</div>
+        <p class="q">Length</p><div class="lengths-of" role="group" aria-label="Length">${LENGTHS.map(([n, t]) => `<button data-do="length" data-arg="${n}" aria-pressed="${S.length === n}">${t}</button>`).join('')}</div>
+        <button class="b main send" data-do="battle" data-arg="" ${S.rival ? '' : 'disabled'}>Send</button>` : '<p class="none">Everyone is in a battle with you already.</p>'}</section></div>`
+  },
+  // Someone who is not a friend: only what the ranking shows already.
+  stranger(n) {
+    if (S.blocked.includes(n)) return `<button class="back" data-do="who" data-arg="">${ICON.back}Back</button>${title(n)}<p class="q" style="margin-top:24px">You blocked this person. You don\u2019t see each other in BARO.</p><div class="acts" style="margin-top:24px">${act('unblock', 'Unblock', '', n)}</div>`
+    const [rank, , p] = [...ALL.everyone().top, ...ALL.everyone().near].find(e => e[1] === n) || [], asked = S.asks.includes(n), bio = asked && people[n]?.bio
+    return `<button class="back" data-do="who" data-arg="">${ICON.back}Back</button>${title(n, asked ? 'Wants to be friends' : '')}${bio ? `<p class="bio">${esc(bio)}</p>` : ''}${rank ? facts([['Rank this week', num(rank)], ['Points', num(p)]]) : ''}
+      <p class="q" style="margin-top:24px">Focus history and battles are for friends only.</p>
+      <div class="acts" style="margin-top:24px">${asked ? act('yes', 'Accept', 'main', n) + act('no', 'Decline', 'bare', n) : S.sent.includes(n) ? '<button class="b" disabled>Requested</button>' : act('befriend', 'Add friend', 'main', n)}</div>${VIEW.safety(n)}`
+  },
+  ranking() {
+    const top10 = () => D.done.map(d => [...d, d[3] - d[4]]).sort((a, b) => b[5] - a[5]).slice(0, 10).map(([name, id, day, f, b, p], i) => `<li class="row"><span class="rank">${i + 1}</span><span class="grow name">${esc(name || subject(id).name)}<small><i class="dot" style="background:${tint(id)}"></i>${esc(subject(id).name)}, ${day}</small><small>${hm(f)} focus, ${mins(b)} break</small></span><span>${num(p)}</span></li>`).join('') || '<li class="row q">No sessions yet</li>'
+    const row = (r, n, p) => {
+      const cells = `<span class="rank">${num(r)}</span>${face(n)}<span class="grow">${nick(n)}</span><span>${num(p)}</span>`
+      return n === me.name ? `<li class="row mine">${cells}</li>` : `<li><button class="row" data-do="who" data-arg="${n}">${cells}</button></li>`
+    }
+    const friends = [me, ...S.friends.map(n => people[n])].map(p => [p.name, points(p, WEEK())]).sort((a, b) => b[1] - a[1])
+    const {top, near} = Object.fromEntries(Object.entries(ALL.everyone()).map(([k, l]) => [k, l.filter(e => !S.blocked.includes(e[1]))])), live = ([r, n, p]) => [r, n, n === me.name ? points(me, WEEK()) : p]
+    return `${lead_in('Ranking', seg('board', [['friends', 'Friends'], ['everyone', 'Everyone'], ['me', 'Me']], S.board))}<section class="block"><h2>${S.board === 'me' ? 'My best sessions' : 'This week'}</h2><ul class="${S.board === 'me' ? 'best' : ''}">${S.board === 'me' ? top10() : S.board === 'friends' ? friends.map(([n, p], i) => row(i + 1, n, p)).join('')
+      : top.map(e => row(...live(e))).join('') + (S.shares.everyone ? !near.length ? '' : `<li class="gap"></li>${near.map(e => row(...live(e))).join('')}` : (top.length ? '' : '<li class="row q">Nobody is here yet.</li>') + `<li class="row"><span class="grow q">You are not shown here.</span>${S.host === 'notion' ? act('account', 'Open settings') : act('share', 'Show me', 'main', 'everyone')}</li>`)}</ul></section>`
+  },
+  settings() {
+    const notion = S.host === 'notion' && !S.account, share = (key, text) => `<div class="row"><span class="grow">${text}</span><button class="switch" role="switch" aria-checked="${S.shares[key]}" aria-label="${text}" data-do="share" data-arg="${key}"></button></div>`
+    const mine = `<section class="block"><div class="row photo">${face(me.name, 'big')}<span class="grow">${act('photo', me.photo ? 'Change photo' : 'Add photo')}${me.photo ? act('nophoto', 'Remove', 'bare') : ''}${S.oops ? `<small role="alert">${S.oops}</small>` : ''}</span></div><div class="row"><label for="nick">Display name</label><input id="nick" class="right" value="${esc(me.nick)}" placeholder="${me.name}" maxlength="24" autocomplete="off"></div><div class="row"><span class="grow">ID</span><span class="q">@${me.name}</span></div><div class="row"><label for="bio">Bio</label><input id="bio" class="right" value="${esc(S.bio)}" maxlength="80" autocomplete="off"></div></section>
+      <section class="block"><h2>Subjects</h2>${S.subjects.map(x => `<div class="row"><button class="ink" data-do="paint" data-arg="${x.id}" aria-label="Color of ${esc(x.name)}" aria-expanded="${S.paint === x.id}"><i class="dot" style="background:${tint(x.id)}"></i></button><input id="name-${x.id}" class="edit" aria-label="Subject name" value="${esc(x.name)}" maxlength="24" autocomplete="off"><button class="x" data-do="unsubject" data-arg="${x.id}" aria-label="Delete ${esc(x.name)}" ${S.subjects.length < 2 || me.state !== 'off' ? 'disabled' : ''}>${ICON.x}</button></div>${S.paint === x.id ? `<div class="inks">${COLORS.map(c => `<button class="ink" data-do="color" data-arg="${c}" aria-label="${cap(c)}" aria-pressed="${x.color === c}"><i class="dot" style="background:var(--${c})"></i></button>`).join('')}</div>` : ''}`).join('')}${S.subjects.length < 8 ? '<form data-form="subject"><input id="subject2" aria-label="New subject" placeholder="New subject" maxlength="24" autocomplete="off"></form>' : ''}</section>`
+    const feedback = `<section class="block"><h2><label for="feedback">Send feedback</label></h2><textarea id="feedback" class="words" rows="3" maxlength="1000" placeholder="What is missing, or doesn\u2019t work?"></textarea>${act('feedback', 'Send', 'main')}</section>`
+    if (notion) return `${lead_in('Settings')}${mine}${feedback}<section class="block"><div class="row"><span class="grow name">Sharing and account<small>Opens in your browser, signed in as you</small></span>${act('account', 'Open')}</div></section>`
+    return `${lead_in('Settings')}${S.account ? '' : mine}
+      <section class="block"><h2>What others see</h2>${share('history', 'My focus history, for friends')}${share('record', 'My battles with others, for friends')}${share('everyone', 'Me in the Everyone ranking')}</section>
+      ${S.blocked.length ? `<section class="block"><h2>Blocked</h2>${S.blocked.map(n => `<div class="row">${face(n)}<span class="grow name">${nick(n)}<small>@${esc(n)}</small></span>${act('unblock', 'Unblock', '', n)}</div>`).join('')}</section>` : ''}
+      ${!S.tools.Notion && !S.made ? '' : `<section class="block"><h2>Other timers</h2>${Object.entries(S.tools).map(([n, on]) => `<div class="row"><span class="grow name">${n}<small>${on ? 'Connected' : 'Not connected'}</small></span>${on ? act('unlink', S.sure === n ? 'Tap again' : 'Disconnect', '', n) : act('link', 'Connect', '', n)}</div>${S.made === n ? `<div class="copy"><input readonly aria-label="Link for ${n}" value="${S.link}">${act('copy', 'Copy', 'main')}</div>` : ''}`).join('')}</section>`}
+      ${feedback}
+      <section class="block"><h2>Account</h2><div class="row"><span class="grow">Signed in with Google</span>${act('signout', 'Sign out')}</div><div class="row"><span class="grow">Delete account</span>${S.leaving ? act('erase', 'Cancel', 'bare') : act('erase', 'Delete', 'bare')}</div>${S.leaving ? `<div class="bye"><h3>Why are you leaving? <span class="q">optional</span></h3>${reasons(REASONS)}
+        <label for="words">Anything else? <span class="q">optional</span></label><div class="line"><input id="words" maxlength="200" autocomplete="off"></div><p class="q">Everything you have in BARO is deleted at once. This can\u2019t be undone. Only the dates, your total focus time and this answer are kept, without your ID or email.</p>${act('leave', 'Delete account', 'main wide')}</div>` : ''}</section>`
+  }
+}
+function lead(b) {
+  const {mine, theirs} = ALL.measure(b), gap = mine.points - theirs.points
+  return gap ? num(Math.abs(gap)) + (gap > 0 ? ' ahead' : ' behind') : 'Tied'
+}
+function battle(b) {
+  const p = people[b.with], {left, mine, theirs, slots: days, now} = ALL.measure(b)
+  const labels = days.map((_, i) => b.length === 1 ? (i + 1) * 4 + 'h' : b.length === 30 ? (i + 1) * 3 : i + 1), row = (t, a, c) => `<tr><td>${a}</td><th scope="row">${t}</th><td>${c}</td></tr>`
+  return `<section class="card"><button class="who" data-do="who" data-arg="${b.with}">${face(b.with, '', p.state)}<span class="name">${nick(b.with)}<small>${left}</small></span></button>
+    <div class="score"><div><p class="key">You</p><b>${num(mine.points)}</b></div><div><p class="key o">${nick(b.with)}</p><b>${num(theirs.points)}</b></div></div>
+    ${bars(days, labels, now)}
+    <table><tbody>${row('Focus', mins(mine.focus), mins(theirs.focus))}${row('Breaks', mins(mine.rest), mins(theirs.rest))}</tbody></table></section>`
+}
+const note = () => S.note ? `<p class="note-bar" role="alert">${esc(S.note)}</p>` : ''
+const small = matchMedia('(max-width: 719px)')
+const shell = (where = 'main') => {
+  spot = where
+  if (S.entry === 'wait') return `<div class="shell hello" data-spot="${where}"><div><h1 class="brand">BARO</h1></div></div>`
+  if (S.entry === 'off') return `<div class="shell hello" data-spot="${where}"><div><h1 class="brand">BARO</h1><p>This link was turned off.</p>${act('account', 'Make a new one', 'main wide')}<p class="q">Opens in your browser</p></div></div>`
+  if (S.entry === 'hello') return `<div class="shell hello" data-spot="${where}"><div><h1 class="brand">BARO</h1><p>Focus on your own, or against a friend.</p>${act('signin', 'Sign in', 'main wide')}<p class="q">Opens in your browser</p></div></div>`
+  // A red dot for someone waiting for an answer; while a session runs, its icon has the subject's color.
+  const calls = {friends: S.asks.length, battles: S.calls.length}, running = p => p === 'focus' && me.state !== 'off'
+  return `<div class="shell" data-spot="${where}"><nav aria-label="BARO">${PAGES.map(p => `<button data-do="page" data-arg="${p}" aria-label="${cap(p)}${calls[p] ? `, ${calls[p]} request${calls[p] > 1 ? 's' : ''}` : running(p) ? ', session running' : ''}" title="${cap(p)}" ${S.page === p ? 'aria-current="page"' : ''} ${calls[p] ? 'data-on' : ''} ${running(p) ? `style="color:${tint(S.timer.subject)}"` : ''}>${ICON[p]}</button>`).join('')}</nav><main data-s="${where + S.page + S.friend}"><div class="page">${S.friend ? VIEW.profile() : VIEW[S.page]()}</div></main>${S.picking ? VIEW.challenge() : ''}${note()}</div>`
+}
+// First time: sign in, make a profile, then on to Notion or Obsidian. Someone who has been here before skips the profile.
+
+const fits = id => /^[a-z0-9_]{3,20}$/.test(id), taken = id => ALL.taken(id)
+const about = id => !id ? ['Your friends find you by this. It can\u2019t be changed later.'] : /[^a-z0-9_]/.test(id) ? ['Use only a to z, 0 to 9 and _', 1] : id.length < 3 ? ['At least 3 characters'] : taken(id) == null ? ['Checking'] : taken(id) ? [`@${id} is taken`, 1] : [`@${id} is free. It can\u2019t be changed later.`]
+const WAY_IN = {
+  signin: () => ['', `<h1 class="brand" tabindex="-1" data-land>BARO</h1><p>Focus on your own, or against a friend.</p>${act('google', GOOGLE + 'Continue with Google', 'main wide')}<p class="q">BARO saves only your email from Google.<br>Don\u2019t worry, it won\u2019t send you any ads.</p>${ALL.live ? '<p class="q" style="margin-top:8px"><a href="/privacy">Privacy</a></p>' : ''}`],
+  profile() {
+    const f = S.form, [text, bad] = about(f.id)
+    return ['new', `<h1>Your profile</h1><div class="photo"><span class="face big" aria-hidden="true">${f.photo ? `<img src="${f.photo}" alt="">` : ICON.person}</span><span>${act('photo', f.photo ? 'Change photo' : 'Add photo')}${f.photo ? act('nophoto', 'Remove', 'bare') : ''}${S.oops ? `<small role="alert">${S.oops}</small>` : ''}</span></div>
+      <label for="newid">ID</label><div class="line"><span>@</span><input id="newid" value="${esc(f.id)}" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="idhint" ${bad ? 'aria-invalid="true"' : ''} data-land></div><p class="hint" id="idhint" role="status" ${bad ? 'data-bad' : ''}>${esc(text)}</p>
+      <label for="newnick">Display name <span class="q">optional</span></label><div class="line"><input id="newnick" value="${esc(f.nick)}" placeholder="${fits(f.id) ? f.id : 'Same as your ID'}" maxlength="24" autocomplete="off"></div>
+      <label for="newbio">Bio <span class="q">optional</span></label><div class="line"><input id="newbio" value="${esc(f.bio)}" maxlength="80" autocomplete="off"></div>
+      <button class="b main wide" data-do="save" ${fits(f.id) && taken(f.id) === false ? '' : 'disabled'}>Continue</button><p class="q">Friends see your focus history and battles. Everyone sees your points in the ranking. You can turn this off in Settings.</p>`]
+  },
+  ready: () => (S.to || S.host) === 'notion'
+    ? ['notion', `<h1 tabindex="-1" data-land>Add BARO to Notion</h1><ol class="steps"><li>${S.link ? `Copy your link<div class="copy"><input readonly aria-label="Your link" value="${S.link}">${act('copy', 'Copy', 'main')}</div><p class="q">Copy it now. It is shown only this once.</p>` : `Make your private link<div class="copy">${act('link', S.tools.Notion ? 'Make a new link' : 'Make link', 'main', 'Notion')}</div>${S.tools.Notion ? '<p class="q">Your old link stops working.</p>' : ''}`}</li><li>In Notion, type /embed</li><li>Paste the link</li></ol><p class="q">Anyone with this link can run your timer, so keep it on a page only you can see.</p>${act('enter', 'Open Notion', 'wide')}${act('account', 'Settings', 'bare wide')}`]
+    : S.to === 'web' ? ['web', `<h1 tabindex="-1" data-land>You\u2019re signed in as ${esc(nick(me.name))}</h1><p class="q" style="margin-top:8px">To start, open BARO in Obsidian and select Sign in.</p>${act('account', 'Settings', 'wide')}`]
+    : ['obsidian', `<h1 tabindex="-1" data-land>You\u2019re signed in as ${esc(nick(me.name))}</h1><p class="q" style="margin-top:8px">Go back to Obsidian to start.</p>${act('enter', 'Open Obsidian', 'main wide')}`]
+}
+const web = () => { spot = 'main'; const [path, body] = WAY_IN[S.entry](); return `<div class="web">${ALL.live ? '' : `<div class="url">baro.example${path && '/' + path}</div>`}<div class="entry" data-s="entry${S.entry}" data-spot="main"><div>${body}</div></div>${note()}</div>` }
+const one = () => `<div class="cq">${shell(PLACE)}</div>`
+const HOST = {notion: one, obsidian: one, web: () => S.entry ? one() : `<div class="doc browser" data-s="account"><div class="cq" data-spot="main"><button class="back" data-do="account" data-arg="">${ICON.back}Back</button>${VIEW.settings()}${note()}</div></div>`}
+const SIZES = {s: [360, 260], m: [820, 640], l: [1080, 760]}
+const WAYS = {notion: ['preset', [['s', '작게'], ['m', '보통'], ['l', '크게']]], obsidian: ['prefs', [['open', '플러그인 설정']]]}
+
+let html = '', drawing = false, typing = false
+document.addEventListener('compositionstart', () => { typing = true })
+document.addEventListener('compositionend', () => { typing = false })
+function draw() {
+  const phone = false, browser = S.entry in WAY_IN, next = browser ? web() : HOST[S.host](phone), [key, ways] = WAYS[S.host] || ['', []]
+  document.body.dataset.size = phone ? 'phone' : 'mac'
+  document.body.dataset.host = browser ? 'web' : S.host
+  document.body.toggleAttribute('data-narrow', true)
+  $('#size').hidden = small.matches
+  const way = phone && S.host === 'notion' ? '' : ways.map(([v, t]) => `<button data-pick="${key}" data-to="${v}">${t}</button>`).join('')
+  if ($('#way').innerHTML.replace(/ aria-pressed="\w+"/g, '') !== way) $('#way').innerHTML = way
+  $$('#pick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.pick === 'entry' ? !!S.entry : S[b.dataset.pick] === b.dataset.to))
+  // Leave a Korean letter that is still being typed alone.
+  if (next !== html && !typing) {
+    // Keep scroll, keyboard focus and half-typed text through a redraw.
+    const app = $('#app'), f = app.contains(document.activeElement) ? document.activeElement : null
+    const tops = $$('[data-s]', app).map(e => [e.dataset.s, e.scrollTop]), typed = $$('[data-spot] :is(input, textarea)[id]:not(#friend)', app).map(i => [`[data-spot=${i.closest('[data-spot]').dataset.spot}] #${i.id}`, i.value])
+    const home = f?.closest('[data-spot]'), key = f && (home ? `[data-spot=${home.dataset.spot}] ` : '') + (f.id ? '#' + f.id : f.dataset.grip ? `[data-grip=${f.dataset.grip}]` : `[data-do="${f.dataset.do}"]${f.dataset.arg == null ? '' : `[data-arg="${f.dataset.arg}"]`}`)
+    const caret = f && /INPUT|TEXTAREA/.test(f.tagName) ? [f.selectionStart, f.selectionEnd] : null
+    drawing = true; app.innerHTML = html = next; drawing = false
+    typed.forEach(([at, v]) => { const i = $(at, app); if (i) i.value = v })
+    tops.forEach(([s, y]) => { const e = $(`[data-s="${s}"]`, app); if (e) e.scrollTop = y })
+    const again = key && $(key, app)
+    if (again) { again.focus({preventScroll: true}); if (caret && again.setSelectionRange) again.setSelectionRange(...caret) }
+  }
+  if (S.landed) { S.landed = false; $('#app [data-land]')?.focus({preventScroll: true}) }
+  if (S.opened) {
+    const w = $(`[data-spot=${S.opened}] .menu`)
+    S.opened = ''
+    if (w) { w.scrollIntoView({block: 'nearest'}); $('[aria-pressed=true], button', w)?.focus({preventScroll: true}) }
+  }
+  if (S.lit) { S.lit = false; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const e of $$('.live')) e.animate([{backgroundColor: 'transparent'}, {}], 500) }
+  if (S.popped) { $(`[data-spot=${S.popped}] .window :is([aria-pressed], .x)`)?.focus({preventScroll: true}); S.popped = '' }
+  if (S.unpopped) { $(`[data-spot=${S.unpopped}] main [data-do=pick]`)?.focus({preventScroll: true}); S.unpopped = '' }
+  if (S.back) { $(`[data-spot=${S.back[0]}] .value[data-arg=${S.back[1]}]`)?.focus({preventScroll: true}); S.back = null }
+  const up = S.left <= 0, now = {clock: clock(me.state === 'break' ? S.timer.rest : S.timer.focus), next: me.state === 'break' ? up ? 'Back to focus' : 'Focus in' : up ? 'Time for a break' : 'Break in', left: clock(Math.ceil(Math.max(0, S.left) / 1000) * 1000)}
+  blink()
+  for (const e of $$('#app [data-n]')) if (e.textContent !== now[e.dataset.n]) e.textContent = now[e.dataset.n]
+}
+const drop = (list, x) => { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1) }
+const REASONS = [['habit', 'I don\u2019t use it enough'], ['missing', 'Something I need is missing'], ['broken', 'It didn\u2019t work well'], ['other', 'I use another app'], ['privacy', 'Privacy']]
+const WRONG = [['profile', 'Photo, name or bio'], ['points', 'Points that can\u2019t be real'], ['else', 'Something else']]
+const reasons = list => `<div role="radiogroup" aria-label="Reason">${list.map(([k, t]) => `<button class="check" role="radio" aria-checked="${S.reason === k}" data-do="reason" data-arg="${k}"><span class="box">${S.reason === k ? ICON.check : ''}</span>${t}</button>`).join('')}</div>`
+const invitation = () => `Focus against me on BARO, a focus timer for Obsidian.\n\n1. In Obsidian, open Settings, then Community plugins, and install BARO.\n2. Sign in and choose an ID.\n3. Add me as a friend: @${me.name}`
+const say = ALL.note || (text => { S.note = text; setTimeout(() => { S.note = ''; draw() }, 6000) })
+// Sends words to the maker. What was typed stays until the server has it.
+let posting = false
+const post = (what, v, done) => {
+  if (posting) return
+  posting = true
+  Promise.resolve(ALL.tell(what, v)).then(r => { posting = false; if (ALL.live && !r) return; done(); say(ALL.live ? 'Sent. Thank you.' : 'This is a demo, so nothing was sent.'); draw() })
+}
+// Takes someone off every list of mine.
+const part_with = n => { for (const p of Object.values(PLACES)) if (p.friend === n) p.friend = ''; for (const k of ['friends', 'asks', 'sent']) drop(S[k], n); for (const k of ['battles', 'waiting', 'calls']) S[k] = S[k].filter(b => b.with !== n) }
+const twice = what => S.sure === what ? (S.sure = '', true) : (S.sure = what, false)
+// The countdown starts over with every start, break and resume, and waits at 0:00 for the next one.
+const count = i => {
+  S.left = S.pomo[i] * MIN; S.rang = 0
+  // Browsers allow sound only after a press, so get it ready here.
+  if (S.pomo.on) { ALL.sound ||= new (ALL.win.AudioContext || ALL.win.webkitAudioContext)(); ALL.sound.resume?.() }
+}
+const beep = at => {
+  const o = ALL.sound.createOscillator(), g = ALL.sound.createGain(), t = ALL.sound.currentTime + at
+  o.frequency.value = 880; o.connect(g).connect(ALL.sound.destination)
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .01); g.gain.setValueAtTime(.18, t + .16); g.gain.linearRampToValueAtTime(0, t + .2)
+  o.start(t); o.stop(t + .21)
+}
+const RING = 3000
+const ring = () => { S.rang = Date.now(); if (ALL.sound) [0, 1, 2].forEach(beep) }
+// Blink for three seconds: the session's section, or the page when another one is open.
+const blink = () => {
+  const gone = Date.now() - S.rang
+  if (!S.rang || gone > RING) return
+  const strong = `color-mix(in oklab, ${tint(S.timer.subject)} 48%, var(--bg))`, calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  for (const home of $$('#app [data-spot]')) {
+    const e = $('.live', home) || $('main', home)
+    if (!e || e.ringing === S.rang) continue
+    e.ringing = S.rang
+    const a = e.animate(calm ? [{backgroundColor: strong}, {backgroundColor: strong}] : [{}, {backgroundColor: strong}, {}], calm ? RING : {duration: RING / 5, iterations: 5, easing: 'ease-in-out'})
+    a.id = 'ring'; a.currentTime = gone
+  }
+}
+// Close a selection window; the keyboard goes back to its button.
+const shut = k => { S.menu = ''; S.back = [spot, k] }
+const go = page => { S.page = page; S.query = ''; S.friend = ''; S.picking = false; S.rival = ''; S.made = ''; S.menu = ''; S.paint = ''; S.account = false; S.reporting = S.invite = '' }
+
+const DO = {
+  page: go, go, noop() {},
+  signin: () => { S.entry = 'signin'; S.landed = true },
+  google: () => { S.entry = S.known ? 'ready' : 'profile'; S.landed = true },
+  save: () => {
+    const f = S.form
+    if (!fits(f.id) || taken(f.id) !== false) return
+    for (const b of S.battles) if (b.base) { const mine = b.base[me.name]; delete b.base[me.name]; b.base[f.id] = mine }
+    Object.assign(me, {name: f.id, nick: f.nick.trim(), photo: f.photo}); S.bio = f.bio.trim()
+    S.known = true; S.entry = 'ready'; S.landed = true; S.link = ''
+  },
+  enter: () => { S.entry = ''; if (S.host === 'obsidian' && S.tab) S.file = 'BARO'; for (const p of Object.values(PLACES)) Object.assign(p, {page: 'dashboard', friend: '', menu: '', picking: false}) },
+  signout: () => { S.account = false; S.entry = S.host === 'notion' ? 'signin' : 'hello'; S.landed = true },
+  who: n => { S.friend = n; S.reporting = ''; if (n) ALL.look(n) },
+  befriend: n => { ALL.tell('ask', n); S.sent.push(n) },
+  file: f => { if (f === 'BARO' && !S.tab) return; S.file = f },
+  prefs: () => { S.prefs = S.prefs ? '' : 'open' },
+  where: k => { S[k] = !S[k]; if (k === 'tab') S.file = S.tab ? 'BARO' : 'Chapter 4' },
+  yes: n => { ALL.tell('yes', n); drop(S.asks, n); S.friends.push(n) },
+  no: n => { ALL.tell('no', n); drop(S.asks, n); if (S.friend === n) S.friend = '' },
+  remove: n => { if (twice(n)) { ALL.tell('remove', n); part_with(n) } },
+  block: n => { if (twice('block ' + n)) { ALL.tell('block', n); part_with(n); S.blocked.push(n); say(`${ALL.names[n] || n} is blocked. You can undo this in Settings.`) } },
+  unblock: n => { ALL.tell('unblock', n); drop(S.blocked, n) },
+  report: n => { S.reporting = S.reporting === n ? '' : n; S.reason = '' },
+  accuse: n => { if (!S.reason) return say('Choose what is wrong first.'); post('report', {who: n, reason: S.reason, words: $(`[data-spot=${spot}] #wrong`).value}, () => { S.reporting = '' }) },
+  feedback: () => { const at = `[data-spot=${spot}] #feedback`, words = $(at).value.trim(); if (words) post('feedback', words, () => { const e = $(at); if (e) e.value = '' }); else $(at).focus() },
+  // An embedded page may not be allowed to copy; then the text is shown to copy by hand.
+  invite: async () => {
+    let done = false
+    for (const w of new Set([window, ALL.win])) if (!done) try { await w.navigator.clipboard.writeText(invitation()); done = true } catch {}
+    S.invite = done ? 'copied' : 'shown'; draw()
+  },
+  dare: n => { S.picking = true; S.rival = n; S.popped = spot },
+  rival: n => { S.rival = n },
+  length: n => { S.length = +n },
+  battle: () => { const w = {with: S.rival, length: S.length}; S.waiting.push(w); go('battles'); ALL.tell('battle', w) },
+  take: n => { const c = S.calls.find(c => c.with === n); drop(S.calls, c); ALL.tell('take', c) },
+  refuse: n => { ALL.tell('refuse', n); S.calls = S.calls.filter(c => c.with !== n) },
+  cancel: n => { ALL.tell('refuse', n); S.waiting = S.waiting.filter(w => w.with !== n) },
+  menu: k => { S.menu = S.menu === k ? '' : k; S.opened = S.menu && spot },
+  subject: id => { S.timer.subject = id; shut('subject') },
+  target: n => { S.target += +n; ALL.tell('target', S.target) },
+  span: v => { S.span = v },
+  heat: n => { S.period = +n },
+  paint: id => { S.paint = S.paint === id ? '' : id },
+  color: c => { ALL.tell('subject', {...subject(S.paint), color: c}); subject(S.paint).color = c; S.paint = '' },
+  unsubject: id => { ALL.tell('unsubject', id); S.subjects = S.subjects.filter(x => x.id !== id); if (S.timer.subject === id) S.timer.subject = S.subjects[0].id },
+  photo: () => { S.oops = ''; $('#photo').click() },
+  nophoto: () => { (S.entry ? S.form : me).photo = ''; if (!S.entry) ALL.tell('photo', '') },
+  account: () => { S.account = !S.account },
+  pick: () => { S.picking = !S.picking; S.rival = ''; if (S.picking) S.popped = spot; else S.unpopped = spot },
+  board: v => { S.board = v },
+  share: k => { S.shares[k] = !S.shares[k]; ALL.tell('share', {[k]: S.shares[k]}) },
+  link: n => { S.tools[n] = true; S.made = n; S.link = ''; ALL.tell('link') },
+  unlink: n => { if (twice(n)) { S.tools[n] = false; S.made = S.link = ''; ALL.tell('unlink') } },
+  erase: () => { S.leaving = !S.leaving; S.reason = '' },
+  reason: k => { S.reason = S.reason === k ? '' : k },
+  leave: () => { const words = $('#words').value; S.leaving = false; ALL.tell('erase', {reason: S.reason, words}) },
+  goal: i => { S.timer.goal = +i; shut('goal') },
+  pomodoro: () => { S.pomo.on = !S.pomo.on; ALL.tell('pomo', {on: S.pomo.on, focus: S.pomo[0], rest: S.pomo[1]}) },
+  start: () => { ALL.tell('start', {title: S.timer.title, subject: S.timer.subject, goal: S.goals[S.timer.goal]?.id}); S.last = null; S.lit = true; count(0); S.timer.focus = S.timer.rest = S.timer.breaks = 0; me.state = 'focus' },
+  break: () => { ALL.tell('break'); count(1); S.timer.rest = 0; me.state = 'break' },
+  resume: () => { ALL.tell('resume'); count(0); me.state = 'focus' },
+  end: () => { ALL.tell('end'); S.rang = 0; if (m(S.timer.focus)) D.done.push([S.timer.title, S.timer.subject, word(new Date(D.today)), m(S.timer.focus), m(S.timer.breaks)]); S.last = {...S.timer, po: pomodoro(), of: S.pomo.join(" / ")}; me.state = 'off'; S.timer = {...S.timer, title: '', goal: -1, focus: 0, rest: 0, breaks: 0} },
+  done: i => { const t = S.todos[i]; t.done = !t.done; ALL.tell('todo', {...t}) },
+  untodo: i => { ALL.tell('untodo', S.todos[i].id); S.todos.splice(i, 1) },
+  ungoal: i => { ALL.tell('ungoal', S.goals[i].id); S.goals.splice(i, 1); S.timer.goal = -1 }
+}
+Object.assign(DO, ALL.DO)
+document.addEventListener('click', e => {
+  // A click outside a selection window closes it.
+  const b = e.target.closest('button'), inside = e.target.closest('.field')?.closest('[data-spot]').dataset.spot
+  const closing = Object.keys(PLACES).filter(k => PLACES[k].menu && k !== inside)
+  for (const k of closing) PLACES[k].menu = ''
+  if (e.target.matches('.shell > .veil')) { spot = e.target.closest('[data-spot]').dataset.spot; DO.pick(); return draw() }
+  if (!b) return closing.length ? draw() : undefined
+  if (b.dataset.pick) {
+    const {pick, to} = b.dataset
+    if (pick === 'prefs') DO.prefs()
+    else if (pick === 'entry') { S.entry = S.entry ? '' : S.host === 'notion' ? 'signin' : 'hello'; S.known = !S.entry; S.oops = ''; S.form = {id: '', nick: '', bio: '', photo: ''} }
+    else S[pick] = to
+    if (pick === 'preset') S.box = [...SIZES[to]]
+    if (pick !== 'prefs') S.prefs = ''
+    if (!['entry', 'size'].includes(pick)) { S.entry = ''; S.known = true }
+    S.account = false
+    return draw()
+  }
+  const name = b.dataset.do
+  if (!name) return
+  if (name === 'copy') { b.textContent = 'Copied'; navigator.clipboard?.writeText(b.previousElementSibling.value).catch(() => {}); return }
+  const home = b.closest('[data-spot]')
+  if (home) spot = home.dataset.spot
+  const title = home && $('#title', home)
+  if (title) S.timer.title = title.value.trim()
+  if (!['remove', 'unlink', 'block'].includes(name)) S.sure = ''
+  DO[name](b.dataset.arg)
+  draw()
+})
+const fresh = () => crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now() + Math.random().toString(36).slice(2)
+document.addEventListener('submit', e => {
+  e.preventDefault()
+  spot = e.target.closest('[data-spot]')?.dataset.spot || spot
+  const field = $('input', e.target), v = field.value.trim()
+  if (!v) return
+  if (e.target.dataset.form === 'friend') {
+    const id = v.toLowerCase().replace(/^@/, '')
+    if (ALL.find(id)?.includes(id) && !S.blocked.includes(id)) DO.who(id)
+  }
+  if (e.target.dataset.form === 'subject' && S.subjects.length < 8) {
+    const id = fresh(), one = {id, name: v, color: COLORS.find(c => !S.subjects.some(x => x.color === c)) || 'gray'}
+    S.subjects.push(one); ALL.tell('subject', {...one})
+    if (e.target.closest('.menu') && me.state === 'off') { S.timer.subject = id; shut('subject') }
+  }
+  if (e.target.dataset.form === 'todo') { const t = {id: fresh(), text: v, done: false}; S.todos.push(t); ALL.tell('todo', {...t}) }
+  if (e.target.dataset.form === 'goal') {
+    const hours = Math.min(99, parseInt($('#hours', e.target).value, 10))
+    if (!(hours > 0)) return $('#hours', e.target).focus()
+    { const g = {id: fresh(), text: v, hours}; S.goals.push({...g, ms: 0}); ALL.tell('goal', g) } $('#hours', e.target).value = ''
+  }
+  field.value = ''
+  draw()
+})
+// Drag a grip, or use the arrow keys on it, to resize the Notion block.
+const resize = (k, v) => { S.box[k === 'w' ? 0 : 1] = Math.round(k === 'w' ? Math.max(300, Math.min(1080, v)) : Math.max(200, Math.min(1000, v))); S.preset = ''; draw() }
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('.grip')
+  if (!g) return
+  e.preventDefault()
+  const k = g.dataset.grip, box = g.parentElement.getBoundingClientRect(), from = k === 'w' ? e.clientX - box.width : e.clientY - box.height
+  const move = e => resize(k, (k === 'w' ? e.clientX : e.clientY) - from)
+  const stop = () => { for (const [n, f] of [['pointermove', move], ['pointerup', stop], ['pointercancel', stop]]) removeEventListener(n, f) }
+  addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop)
+})
+document.addEventListener('keydown', e => {
+  const menu = e.target.closest?.('.menu')
+  if (menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    const list = $$('button, input', menu), i = list.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)
+    e.preventDefault()
+    list[(i + list.length) % list.length].focus()
+  }
+  const k = e.target.dataset?.grip, step = {ArrowRight: 20, ArrowDown: 20, ArrowLeft: -20, ArrowUp: -20}[e.key]
+  if (e.key === 'Escape') {
+    const at = e.target.closest?.('[data-spot]')?.dataset.spot
+    if (S.prefs) S.prefs = ''
+    else if (at && PLACES[at].menu) { spot = at; shut(S.menu) }
+    else for (const k of Object.keys(PLACES)) if (PLACES[k].picking && (!at || at === k)) { spot = k; DO.pick() }
+    draw()
+  }
+  if (k && step) { e.preventDefault(); resize(k, S.box[k === 'w' ? 0 : 1] + step) }
+})
+// Keep each keystroke, since a redraw can replace the field before it is left.
+document.addEventListener('input', e => {
+  const {id, value} = e.target, i = ['pomo0', 'pomo1'].indexOf(id), n = parseInt(value, 10)
+  if (i >= 0 && n > 0) S.pomo[i] = n
+  if (id === 'bio') S.bio = value
+  if (id === 'nick') me.nick = value
+  if (id === 'friend') { spot = e.target.closest('[data-spot]').dataset.spot; S.query = value.trim().toLowerCase().replace(/^@/, ''); draw() }
+  if (['newid', 'newnick', 'newbio'].includes(id)) {
+    // The field already shows an @, so drop one that is typed or pasted.
+    if (id === 'newid' && value.startsWith('@')) e.target.value = value.slice(1)
+    S.form[id.slice(3)] = id === 'newid' ? e.target.value.trim().toLowerCase() : value; draw()
+  }
+  if (id.startsWith('name-') && value.trim()) subject(id.slice(5)).name = value.trim()
+})
+document.addEventListener('change', e => {
+  if (drawing) return
+  const i = ['pomo0', 'pomo1'].indexOf(e.target.id), n = parseInt(e.target.value, 10)
+  if (i >= 0) { if (n > 0) S.pomo[i] = Math.min(n, [999, 99][i]); e.target.value = S.pomo[i]; ALL.tell('pomo', {on: S.pomo.on, focus: S.pomo[0], rest: S.pomo[1]}); draw() }
+  if (e.target.id.startsWith('name-')) { const x = subject(e.target.id.slice(5)), v = e.target.value.trim(); if (v) { x.name = v; ALL.tell('subject', {...x}) } e.target.value = x.name; draw() }
+  if (e.target.id === 'nick') { me.nick = e.target.value.trim(); e.target.value = me.nick; ALL.tell('nick', me.nick); draw() }
+  if (e.target.id === 'photo') {
+    const file = e.target.files[0]
+    e.target.value = ''
+    // Cut the middle square and keep it small.
+    if (file) createImageBitmap(file).then(b => {
+      const c = document.createElement('canvas'), n = Math.min(b.width, b.height)
+      c.width = c.height = 192
+      c.getContext('2d').drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, 192, 192)
+      const who = S.entry ? S.form : me
+      const small = c.toDataURL('image/webp', .85)
+      who.photo = small.startsWith('data:image/webp') ? small : c.toDataURL('image/jpeg', .85) // Safari makes no WebP
+      if (!S.entry) ALL.tell('photo', who.photo)
+    }).catch(() => { S.oops = 'This file did not open. Try a JPG or PNG.' }).finally(draw)
+  }
+  if (e.target.id === 'bio') { S.bio = e.target.value.trim(); ALL.tell('bio', S.bio); draw() }
+})
+document.addEventListener('keydown', e => { if (['newid', 'newnick', 'newbio'].includes(e.target.id) && e.key === 'Enter' && !e.isComposing) { DO.save(); draw() } })
+// Enter in the title starts the session.
+document.addEventListener('keydown', e => { if (e.target.id === 'title' && e.key === 'Enter' && !e.isComposing) { S.timer.title = e.target.value.trim(); DO.start(); draw() } })
+ALL.last ??= Date.now()
+setInterval(() => {
+  const now = Date.now(), dt = now - ALL.last
+  ALL.last = now
+  for (const p of [me, ...Object.values(people)]) if (p.state && p.state !== 'off') {
+    const k = p.state === 'focus' ? 'focus' : 'rest'
+    p.run ||= {focus: 0, rest: 0}; p.run[k] += dt
+    if (today(p)) today(p)[k] += dt
+  }
+  if (me.state === 'focus') { S.timer.focus += dt; today(me).by[S.timer.subject] = (today(me).by[S.timer.subject] || 0) + dt; if (S.goals[S.timer.goal]) S.goals[S.timer.goal].ms += dt }
+  if (me.state === 'break') { S.timer.rest += dt; S.timer.breaks += dt }
+  if (me.state !== 'off' && S.pomo.on && S.left > 0 && (S.left -= dt) <= 0) ring()
+  draw()
+}, 250)
+small.addEventListener('change', draw)
+draw()
+}
+</script>
+</body>
+</html>
