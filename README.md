@@ -61,7 +61,7 @@ BARO does not work without an account. Sessions, goals and to-dos are kept on BA
 - BARO contacts its server only while it is on the screen, not from a closed sidebar or a tab behind another.
 - Friends can see your focus history and battles, and everyone who signs in can see your points in the ranking. You can turn each of these off in BARO's **Settings** page.
 - The key that signs this device in is kept in Obsidian's secret storage, not in your vault. **Sign out** turns it off.
-- **Delete account**, in BARO's settings in the browser, removes everything at once. Only a line without your ID or email stays: when you joined and left, how many days and how long you focused, and your reason if you give one.
+- **Delete account**, in BARO's settings in the browser, removes everything at once. Only a line without your ID or email stays: when you joined and left, how many days and how long you focused, and your reason if you give one. Notices already sent to the maker, such as your feedback, are deleted when you ask.
 
 More in the [privacy page](https://baro.baro-focus.workers.dev/privacy). The source code of the server is not published.
 
