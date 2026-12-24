@@ -187,7 +187,7 @@ table { width: 100%; border-collapse: collapse } th, td { height: 46px; border-t
 .entry { overflow: auto; display: grid; padding: 40px 24px 60px } .entry > div { width: min(380px, 100%); margin: auto } .entry h1:focus { outline: 0 }
 .entry label { display: block; margin-top: 24px; font-weight: 550 } .entry label .q { font-weight: 400 } .entry .line { display: flex; align-items: center; margin-top: 7px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px } .entry .line:focus-within { border-color: var(--ink) } .entry .line input { height: 46px; border: 0 } .line > span { color: var(--quiet); font-size: 16px } #newid { text-transform: lowercase } #newid::placeholder { text-transform: none }
 .full { margin: 18px 0 6px; font-size: 26px; line-height: 1.2; letter-spacing: -.02em } .text { padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
-.entry .hint { min-height: 20px; margin-top: 6px; font-size: 13px; color: var(--quiet) } .entry .hint[data-bad] { color: var(--ink); font-weight: 600 } .entry .wide { margin-top: 28px }
+.entry .hint { min-height: 20px; margin-top: 6px; font-size: 13px; color: var(--quiet) } .entry .hint[data-bad] { color: var(--ink); font-weight: 600 } .entry .wide { margin-top: 28px } .entry .wide + .wide { margin-top: 10px } a.b { text-decoration: none }
 .entry .photo { display: flex; align-items: center; gap: 16px; margin-top: 26px } .entry .photo small { display: block; margin-top: 6px }
 .steps { margin: 26px 0 0; padding: 0; list-style: none; counter-reset: n } .steps li { counter-increment: n; position: relative; padding: 0 0 22px 36px } .steps li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); font-size: 13px; font-weight: 600 } .steps .copy { padding: 10px 0 0 } .steps .copy + .q { margin-top: 8px } .entry .q a { color: inherit }
 
@@ -490,7 +490,7 @@ const WAY_IN = {
   },
   ready: () => (S.to || S.host) === 'notion'
     ? ['notion', `<h1 tabindex="-1" data-land>Add BARO to Notion</h1><ol class="steps"><li>${S.link ? `Copy your link<div class="copy"><input readonly aria-label="Your link" value="${S.link}">${act('copy', 'Copy', 'main')}</div><p class="q">Copy it now. It is shown only this once.</p>` : `Make your private link<div class="copy">${act('link', S.tools.Notion ? 'Make a new link' : 'Make link', 'main', 'Notion')}</div>${S.tools.Notion ? '<p class="q">Your old link stops working.</p>' : ''}`}</li><li>In Notion, type /embed</li><li>Paste the link</li></ol><p class="q">Anyone with this link can run your timer, so keep it on a page only you can see.</p>${act('enter', 'Open Notion', 'wide')}${act('account', 'Settings', 'bare wide')}`]
-    : S.to === 'web' ? ['web', `<h1 tabindex="-1" data-land>You\u2019re signed in as ${esc(nick(me.name))}</h1><p class="q" style="margin-top:8px">To start, open BARO in Obsidian and select Sign in.</p>${act('account', 'Settings', 'wide')}`]
+    : S.to === 'web' ? ['web', `<h1 tabindex="-1" data-land>You\u2019re signed in as ${esc(nick(me.name))}</h1><p class="q" style="margin-top:8px">To start, open BARO in Obsidian and select Sign in.</p><a class="b main wide" href="${PLUGIN}" target="_blank" rel="noopener">Get BARO for Obsidian</a>${act('account', 'Settings', 'wide')}`]
     : ['obsidian', `<h1 tabindex="-1" data-land>You\u2019re signed in as ${esc(nick(me.name))}</h1><p class="q" style="margin-top:8px">Go back to Obsidian to start.</p>${act('enter', 'Open Obsidian', 'main wide')}`]
 }
 const web = () => { spot = 'main'; const [path, body] = WAY_IN[S.entry](); return `<div class="web">${ALL.live ? '' : `<div class="url">baro.example${path && '/' + path}</div>`}<div class="entry" data-s="entry${S.entry}" data-spot="main"><div>${body}</div></div>${note()}</div>` }
@@ -542,7 +542,8 @@ const drop = (list, x) => { const i = list.indexOf(x); if (i >= 0) list.splice(i
 const REASONS = [['habit', 'I don\u2019t use it enough'], ['missing', 'Something I need is missing'], ['broken', 'It didn\u2019t work well'], ['other', 'I use another app'], ['privacy', 'Privacy']]
 const WRONG = [['profile', 'Photo, name or bio'], ['points', 'Points that can\u2019t be real'], ['else', 'Something else']]
 const reasons = list => `<div role="radiogroup" aria-label="Reason">${list.map(([k, t]) => `<button class="check" role="radio" aria-checked="${S.reason === k}" data-do="reason" data-arg="${k}"><span class="box">${S.reason === k ? ICON.check : ''}</span>${t}</button>`).join('')}</div>`
-const invitation = () => `Focus against me on BARO, a focus timer for Obsidian.\n\n1. In Obsidian, open Settings, then Community plugins, and install BARO.\n2. Sign in and choose an ID.\n3. Add me as a friend: @${me.name}`
+const PLUGIN = 'https://community.obsidian.md/plugins/baro'
+const invitation = () => `Focus against me on BARO, a focus timer for Obsidian.\n\n1. Install it: ${PLUGIN}\n2. Open BARO in Obsidian, sign in and choose an ID.\n3. Add me as a friend: @${me.name}`
 const say = ALL.note || (text => { S.note = text; setTimeout(() => { S.note = ''; draw() }, 6000) })
 // Sends words to the maker. What was typed stays until the server has it.
 let posting = false

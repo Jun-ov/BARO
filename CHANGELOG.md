@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+- **Invite** now copies a link to BARO in the Obsidian directory.
+
 ## 0.4.5
 
 First public beta.
