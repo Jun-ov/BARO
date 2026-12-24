@@ -186,6 +186,7 @@ table { width: 100%; border-collapse: collapse } th, td { height: 46px; border-t
 .url { display: grid; place-items: center; background: var(--soft); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--quiet) }
 .entry { overflow: auto; display: grid; padding: 40px 24px 60px } .entry > div { width: min(380px, 100%); margin: auto } .entry h1:focus { outline: 0 }
 .entry label { display: block; margin-top: 24px; font-weight: 550 } .entry label .q { font-weight: 400 } .entry .line { display: flex; align-items: center; margin-top: 7px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px } .entry .line:focus-within { border-color: var(--ink) } .entry .line input { height: 46px; border: 0 } .line > span { color: var(--quiet); font-size: 16px } #newid { text-transform: lowercase } #newid::placeholder { text-transform: none }
+.full { margin: 18px 0 6px; font-size: 26px; line-height: 1.2; letter-spacing: -.02em } .text { padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px }
 .entry .hint { min-height: 20px; margin-top: 6px; font-size: 13px; color: var(--quiet) } .entry .hint[data-bad] { color: var(--ink); font-weight: 600 } .entry .wide { margin-top: 28px }
 .entry .photo { display: flex; align-items: center; gap: 16px; margin-top: 26px } .entry .photo small { display: block; margin-top: 6px }
 .steps { margin: 26px 0 0; padding: 0; list-style: none; counter-reset: n } .steps li { counter-increment: n; position: relative; padding: 0 0 22px 36px } .steps li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--soft); font-size: 13px; font-weight: 600 } .steps .copy { padding: 10px 0 0 } .steps .copy + .q { margin-top: 8px } .entry .q a { color: inherit }
@@ -468,8 +469,17 @@ const shell = (where = 'main') => {
 
 const fits = id => /^[a-z0-9_]{3,20}$/.test(id), taken = id => ALL.taken(id)
 const about = id => !id ? ['Your friends find you by this. It can\u2019t be changed later.'] : /[^a-z0-9_]/.test(id) ? ['Use only a to z, 0 to 9 and _', 1] : id.length < 3 ? ['At least 3 characters'] : taken(id) == null ? ['Checking'] : taken(id) ? [`@${id} is taken`, 1] : [`@${id} is free. It can\u2019t be changed later.`]
+// The first page in the browser: sign up, or what to do while every place is taken. S.turn: my place in line, or until when a place is held for me.
+const MAILS = '<p class="q">BARO saves only your email from Google.<br>Don\u2019t worry, it won\u2019t send you any ads.</p>'
+const door = () => {
+  const go = act('google', GOOGLE + 'Continue with Google', 'main wide'), until = S.turn?.until && new Date(S.turn.until)
+  if (until || S.invited) return `<h2 class="full">Your place is ready</h2><p>Sign up ${until ? `by ${MONTHS[until.getMonth()]} ${until.getDate()}, ${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}` : 'within 24 hours of the email'}, or it goes to the next person.</p>${go}${MAILS}`
+  if (S.turn) return `<h2 class="full">You\u2019re on the waitlist</h2><p role="status">You are number ${S.turn.place} in line. When a place is free for you, you get an email and have 24 hours to sign up.</p>${act('unwait', 'Leave the waitlist', 'wide')}`
+  if (S.full) return `<h2 class="full">The beta is full</h2><p>Join the waitlist to get an email when a place is free. You then have 24 hours to sign up, or it goes to the next person.</p>${act('join', GOOGLE + 'Join the waitlist', 'main wide')}<p class="q">BARO keeps only your email and Google account number, and deletes them if you leave the waitlist.</p><p class="q" style="margin-top:20px">Already a member? <button class="text" data-do="google">Sign in with Google</button></p>`
+  return `<p>Focus on your own, or against a friend.</p>${go}${MAILS}`
+}
 const WAY_IN = {
-  signin: () => ['', `<h1 class="brand" tabindex="-1" data-land>BARO</h1><p>Focus on your own, or against a friend.</p>${act('google', GOOGLE + 'Continue with Google', 'main wide')}<p class="q">BARO saves only your email from Google.<br>Don\u2019t worry, it won\u2019t send you any ads.</p>${ALL.live ? '<p class="q" style="margin-top:8px"><a href="/privacy">Privacy</a></p>' : ''}`],
+  signin: () => ['', `<h1 class="brand" tabindex="-1" data-land>BARO</h1>${door()}${ALL.live ? '<p class="q" style="margin-top:8px"><a href="/privacy">Privacy</a></p>' : ''}`],
   profile() {
     const f = S.form, [text, bad] = about(f.id)
     return ['new', `<h1>Your profile</h1><div class="photo"><span class="face big" aria-hidden="true">${f.photo ? `<img src="${f.photo}" alt="">` : ICON.person}</span><span>${act('photo', f.photo ? 'Change photo' : 'Add photo')}${f.photo ? act('nophoto', 'Remove', 'bare') : ''}${S.oops ? `<small role="alert">${S.oops}</small>` : ''}</span></div>
@@ -578,6 +588,8 @@ const go = page => { S.page = page; S.query = ''; S.friend = ''; S.picking = fal
 const DO = {
   page: go, go, noop() {},
   signin: () => { S.entry = 'signin'; S.landed = true },
+  join: () => { S.turn = {place: 3} },
+  unwait: () => { S.turn = null },
   google: () => { S.entry = S.known ? 'ready' : 'profile'; S.landed = true },
   save: () => {
     const f = S.form
