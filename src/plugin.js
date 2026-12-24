@@ -22,7 +22,8 @@ class BaroView extends ItemView {
     frame.srcdoc = PAGE
     // As tall as what Obsidian lays over the bottom of a view on a phone.
     this.below = this.contentEl.createEl('div', {attr: {class: 'baro-below'}})
-    const watch = this.watch = new ResizeObserver(() => this.paint()); watch.observe(this.below); watch.observe(this.contentEl)
+    const watch = this.watch = new ResizeObserver(() => { this.paint(); this.plugin.look() }); watch.observe(this.below); watch.observe(this.contentEl)
+    this.plugin.views.add(this)
     this.registerEvent(this.app.workspace.on('css-change', () => this.paint()))
   }
   paint() {
@@ -33,7 +34,7 @@ class BaroView extends ItemView {
     doc.documentElement.dataset.theme = document.body.classList.contains('theme-dark') ? 'dark' : 'light'
     for (const [to, name] of Object.entries(COLORS)) { const v = from.getPropertyValue(name).trim(); if (v) doc.body.style.setProperty(to, v) }
   }
-  async onClose() { this.watch?.disconnect(); this.frame?.remove(); this.frame = null }
+  async onClose() { this.watch?.disconnect(); this.frame?.remove(); this.frame = null; this.plugin.views.delete(this); this.plugin.look() }
 }
 
 class Settings extends PluginSettingTab {
@@ -53,12 +54,13 @@ module.exports = class Baro extends Plugin {
   async onload() {
     const {key: old, ...kept} = await this.loadData() ?? {}
     this.kept = {tab: true, side: true, file: true, ...kept}
+    this.views = new Set()
     // key: this device's own way into the account, like a password. It stays out of the vault; the server keeps only its hash.
     this.key = this.app.secretStorage.getSecret(SECRET) || ''
     if (old) { if (!this.key) this.keep(old); await this.saveData(this.kept) }
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
     this.shared = BARO({
-      host: 'obsidian', base: BASE, win: window, seen: () => this.key && !document.hidden,
+      host: 'obsidian', base: BASE, win: window, seen: () => this.seen(),
       ask: async (op, v, tab) => { const r = await requestUrl({url: BASE + '/api/' + op, method: 'POST', body: JSON.stringify(v ?? null), headers: {authorization: 'Bearer ' + this.key, 'x-tab': tab}, throw: false}); return {status: r.status, body: r.json} },
       socket: () => new WebSocket(BASE.replace('http', 'ws') + '/live', ['baro', this.key]),
       keep: (k, v) => v === undefined ? this.app.loadLocalStorage('baro-' + k) : void this.app.saveLocalStorage('baro-' + k, v),
@@ -70,8 +72,8 @@ module.exports = class Baro extends Plugin {
         erase: () => { window.open(BASE + '/settings') }
       }
     })
-    this.enter = async () => { this.shared.revive(); if (await this.shared.load(true) && !this.shared.S.entry && this.shared.me.name) this.shared.tell('zone', zone) }
-    if (this.key) this.enter(); else this.shared.S.entry = 'hello'
+    this.enter = async () => { this.on = this.entered = true; this.shared.revive(); if (await this.shared.load(true) && !this.shared.S.entry && this.shared.me.name) this.shared.tell('zone', zone) }
+    if (this.key) this.shared.revive(); else this.shared.S.entry = 'hello'
     // The browser comes back here with a code that works once. Only an answer to our own question counts.
     this.registerObsidianProtocolHandler('baro', async ({code, state}) => {
       const asked = this.app.loadLocalStorage(ASKED)
@@ -82,7 +84,7 @@ module.exports = class Baro extends Plugin {
       this.keep(r.json.key)
       this.shared.S.entry = 'wait'; await this.enter(); this.open(this.kept.tab ? TAB : SIDE)
     })
-    this.registerDomEvent(document, 'visibilitychange', () => { if (this.key) this.shared.awake(!document.hidden) })
+    this.registerDomEvent(document, 'visibilitychange', () => this.look())
     this.registerView(TAB, leaf => new BaroView(leaf, this, 'main'))
     this.registerView(SIDE, leaf => new BaroView(leaf, this, 'side'))
     this.registerExtensions(['baro'], TAB)
@@ -91,6 +93,14 @@ module.exports = class Baro extends Plugin {
     this.addCommand({id: 'open-sidebar', name: 'Show in the sidebar', checkCallback: just => this.kept.side && (just || (this.open(SIDE), true))})
     this.addSettingTab(new Settings(this.app, this))
     this.app.workspace.onLayoutReady(async () => { await this.arrange(); await this.list() })
+  }
+  // BARO asks its server only while it is on the screen: not from a closed sidebar or a tab behind another.
+  seen() { return !!this.key && !document.hidden && [...this.views].some(v => v.contentEl.offsetWidth > 20 && v.contentEl.offsetHeight > 20) }
+  look() {
+    const on = this.seen()
+    if (!this.key || on === !!this.on) return
+    this.on = on
+    if (on && !this.entered) this.enter(); else this.shared.awake(on)
   }
   keep(key) { this.key = key; this.app.secretStorage.setSecret(SECRET, key) }
   onunload() { this.shared.stop(); this.shared.sound?.close() }
